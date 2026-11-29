@@ -1,4 +1,4 @@
-# DUC-XL-MS Atlas — web visualization
+# LinkSite — web visualization of the DUC-XL-MS interactome
 
 Interactive companion site for *Site-resolved spatial and structural interactome of a human cell*.
 The design borrows from OpenCell (protein-centric pages) and EndoMAP (network + structure browser) and

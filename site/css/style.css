@@ -75,9 +75,8 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px;
   padding: 10px 24px; background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
-.brand-mark { font-weight: 750; letter-spacing: .02em; color: var(--ink); white-space: nowrap; font-size: 15px; }
-.brand-mark span { color: var(--muted); padding: 0 1px; }
-.brand-mark em { font-style: normal; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.brand-mark { font-weight: 700; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; font-size: 15px; }
+.brand-mark em { font-style: normal; color: var(--accent); }
 .brand-mark.big { font-size: 26px; }
 .brand-mark:hover { text-decoration: none; }
 .nav { display: flex; gap: 4px; align-items: center; flex: 1; }
@@ -116,7 +115,6 @@ main { max-width: 1320px; margin: 0 auto; padding: 24px; }
 body[data-view=home] main { max-width: 1040px; min-height: calc(100vh - 56px); display: flex; flex-direction: column; justify-content: center; }
 .landing { display: flex; flex-direction: column; gap: 34px; padding: 24px 0 40px; }
 .landing-brand { font-size: clamp(46px, 10vw, 112px); line-height: .95; font-weight: 700; letter-spacing: -0.045em; color: var(--ink); margin-left: -0.04em; }
-.landing-brand span { color: var(--muted); }
 .landing-brand em { font-style: normal; font-weight: 600; color: var(--accent); }
 .landing h1 { font-size: clamp(16px, 2vw, 21px); line-height: 1.35; font-weight: 500; margin: 20px 0 0; max-width: 40em; text-wrap: balance; }
 .landing-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }

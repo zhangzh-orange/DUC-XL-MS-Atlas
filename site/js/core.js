@@ -1,4 +1,4 @@
-/* DUC-XL-MS Atlas — core: data access, routing, shared UI helpers. */
+/* LinkSite — core: data access, routing, shared UI helpers. */
 "use strict";
 const App = (window.App = { views: {}, cache: {} });
 

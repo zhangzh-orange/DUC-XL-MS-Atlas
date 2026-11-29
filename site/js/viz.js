@@ -1,4 +1,4 @@
-/* DUC-XL-MS Atlas — reusable visual components (canvas map, SVG tracks, bars). */
+/* LinkSite — reusable visual components (canvas map, SVG tracks, bars). */
 "use strict";
 (function () {
   const { esc, fmt } = App;

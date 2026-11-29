@@ -1,4 +1,4 @@
-/* DUC-XL-MS Atlas — page views. */
+/* LinkSite — page views. */
 "use strict";
 (function () {
   const { $, $$, esc, fmt, pct, views, viz } = App;
@@ -10,7 +10,7 @@
     Exocyst: "Octameric tethering complex for polarized exocytosis; cross-link violations spread across subunits, consistent with a flexible architecture.",
     WASH: "Pentameric endosomal activator of Arp2/3; first full model of the human WASH complex. FKBP15 and ENTR1 are cross-link-supported accessory factors.",
   };
-  const footer = () => `<div class="footer">DUC-XL-MS Atlas · Zhang et al. · Liu lab, FMP Berlin</div>`;
+  const footer = () => `<div class="footer">LinkSite · Zhang et al. · Liu lab, FMP Berlin</div>`;
   const stat = (v, l, s = "") => `<div class="card stat"><div class="v num">${v}</div><div class="l">${l}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
   const unmount = (fn) => { App.onLeave = fn; };
   const REF_NOTES = {
@@ -64,7 +64,7 @@
     el.innerHTML = `
       <section class="landing">
         <div>
-          <div class="landing-brand">DUC<span>·</span>XL<span>·</span>MS <em>Atlas</em></div>
+          <div class="landing-brand">Link<em>Site</em></div>
           <h1>Site-resolved spatial and structural interactome of a human cell</h1>
         </div>
         <div class="landing-boxes">
@@ -1438,7 +1438,7 @@
       <section style="margin-bottom:30px">
         <div class="cmp-wrap"><table class="cmp">
           <colgroup><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:18%"></colgroup>
-          <thead><tr><th></th><th>AP-MS interactome<br><span class="small"><a href="https://bioplex.hms.harvard.edu/" target="_blank" rel="noopener">BioPlex ↗</a></span></th><th>AP-MS interactome<br><span class="small"><a href="https://opencell.czbiohub.org/" target="_blank" rel="noopener">OpenCell ↗</a></span></th><th>Association database<br><span class="small"><a href="https://string-db.org/" target="_blank" rel="noopener">STRING ↗</a></span></th><th>Endosome XL-MS interactome<br><span class="small"><a href="https://endomap.hms.harvard.edu/" target="_blank" rel="noopener">EndoMAP ↗</a></span></th><th class="us">DUC-XL-MS Atlas<br><span class="small">this study</span></th></tr></thead>
+          <thead><tr><th></th><th>AP-MS interactome<br><span class="small"><a href="https://bioplex.hms.harvard.edu/" target="_blank" rel="noopener">BioPlex ↗</a></span></th><th>AP-MS interactome<br><span class="small"><a href="https://opencell.czbiohub.org/" target="_blank" rel="noopener">OpenCell ↗</a></span></th><th>Association database<br><span class="small"><a href="https://string-db.org/" target="_blank" rel="noopener">STRING ↗</a></span></th><th>Endosome XL-MS interactome<br><span class="small"><a href="https://endomap.hms.harvard.edu/" target="_blank" rel="noopener">EndoMAP ↗</a></span></th><th class="us">LinkSite<br><span class="small">this study</span></th></tr></thead>
           <tbody>
             <tr><th scope="row">Measurement</th><td>Co-purification with an overexpressed tagged bait</td><td>Co-purification with an endogenously tagged bait</td><td>Integrated association scores</td><td>Cross-linking after endosome enrichment</td><td class="us">Cross-linking of whole-cell lysate, before fractionation</td></tr>
             <tr><th scope="row">Direct contact</th><td><span class="no">Not resolved</span> — direct and indirect complex members</td><td><span class="no">Not resolved</span> — direct and indirect complex members</td><td><span class="no">Not resolved</span> — functional association, not necessarily physical</td><td><span class="yes">Yes</span></td><td class="us"><span class="yes">Yes</span> — the two residues lie within cross-linker reach</td></tr>
