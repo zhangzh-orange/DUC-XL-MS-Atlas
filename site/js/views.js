@@ -42,77 +42,43 @@
   const gh = (path, label) => `<a class="code-link" href="${GH}/blob/main/${path}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
   const rcsb = (id) => `<a href="https://www.rcsb.org/structure/${id}" target="_blank" rel="noopener">PDB ${id} ↗</a>`;
 
-  /* ── home ─────────────────────────────────────────────────────────────── */
-  const HERO_EXAMPLE = "LRBA";
+  /* ── home: two entry cards ────────────────────────────────────────────── */
+  // decorative card art, drawn once per visit from a fixed seed
+  function homeArt() {
+    let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    const oc = App.meta.compartments.map((c) => App.orgColor(c));
+    const Q = [], C = [[80, 70], [200, 60], [315, 85], [140, 110], [260, 115]];
+    for (let i = 0; i < 70; i++) { const c = C[i % 5], a = rnd() * 6.283, d = 6 + rnd() * 38; Q.push([c[0] + Math.cos(a) * d * 1.3, c[1] + Math.sin(a) * d * 0.8, 1.6 + rnd() * 3.2, i % 5]); }
+    let s = "";
+    for (let i = 0; i < 110; i++) { const a = Q[Math.floor(rnd() * 70)], b = Q[Math.floor(rnd() * 70)]; if (a[3] === b[3] || rnd() < 0.18) s += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="var(--net-edge)" stroke-width="0.8"/>`; }
+    Q.forEach((p) => { s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${p[2].toFixed(1)}" fill="${oc[p[3] % oc.length]}"/>`; });
+    let t = ""; const cx = 200, cy = 76, N = 11;
+    for (let i = 0; i < N; i++) { const a = (i / N) * 6.283 - 0.4, x = cx + Math.cos(a) * 118, y = cy + Math.sin(a) * 50; t += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--net-edge)" stroke-width="0.9"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${4 + (i % 3)}" fill="${oc[(i * 3) % oc.length]}"/>`; }
+    t += `<rect x="${cx - 62}" y="${cy - 7}" width="124" height="14" rx="3" fill="var(--surface)" stroke="var(--ink)" stroke-width="1"/>`
+      + [-44, -30, -4, 22, 40].map((x, i) => `<rect x="${cx + x}" y="${cy - 7}" width="3" height="14" fill="${viz.CELL_COLORS[(i % 3) + 1]}"/>`).join("");
+    return [s, t];
+  }
   views.home = async (el) => {
     const c = App.meta.counts;
-    const exAcc = App.resolve(HERO_EXAMPLE);
+    const [artNet, artProt] = homeArt();
     el.innerHTML = `
-      <section class="hero">
+      <section class="landing">
         <div>
+          <div class="landing-brand">DUC<span>·</span>XL<span>·</span>MS <em>Atlas</em></div>
           <h1>Site-resolved spatial and structural interactome of a human cell</h1>
-          <div class="hero-search">
-            <input id="hero-q" type="search" placeholder="Search a gene or UniProt accession, e.g. LRBA" autocomplete="off" aria-label="Search protein">
-            <div id="hero-suggest" class="suggest" hidden></div>
-            <button class="btn primary" id="hero-go">Search</button>
-          </div>
-          <div class="examples">Examples:
-            ${["LRBA", "RAB7A", "RACK1", "WASHC5", "STT3B"].map((g) => {
-              const a = App.resolve(g); return a ? `<a href="#/protein/${a}">${g}</a>` : "";
-            }).join("")}
-            · <a href="#/new"><b>★ All new findings</b></a>
-          </div>
         </div>
-        <div class="card hero-imap">
-          <div class="eyebrow" style="color:var(--accent)"><span class="ex-badge">Example</span> interface map of ${HERO_EXAMPLE}</div>
-          <div id="hero-imap"><div class="loading">Loading…</div></div>
-          <div class="cap">Each row is one partner; hover a row to see which residues link. <a href="#/protein/${exAcc}">Open ${HERO_EXAMPLE} →</a></div>
+        <div class="landing-boxes">
+          <a class="landing-box" href="#/network">
+            <svg viewBox="0 0 400 150" aria-hidden="true">${artNet}</svg>
+            <div class="t"><b>Network view</b><span>The whole cross-link network: groups of densely connected proteins, the subnetwork of any protein and the residue-level links between any two proteins.</span><span class="go">Open the network →</span></div>
+          </a>
+          <a class="landing-box" href="#/proteins">
+            <svg viewBox="0 0 400 150" aria-hidden="true">${artProt}</svg>
+            <div class="t"><b>Protein view</b><span>Search one protein: its binding interfaces and partners, its location in the cell, its membrane topology and its SLiM candidates.</span><span class="go">Search a protein →</span></div>
+          </a>
         </div>
-      </section>
-
-      <h2 class="home-h">One cross-linking experiment, five readouts</h2>
-      <section class="method" style="margin-bottom:30px">
-        <div class="readouts">
-          <a href="#/proteins"><span class="rv num">${fmt(c.interPPIs.HEK293)}</span><b>Binding interfaces</b><span>direct PPIs with the site on both proteins</span></a>
-          <a href="#/organelles"><span class="rv num">${fmt(c.annotatedProteins)}</span><b>Localization</b><span>proteins placed in 8 compartments</span></a>
-          <a href="#/topology"><span class="rv num">${fmt(c.loops)}</span><b>Membrane topology</b><span>loop sides in ${fmt(c.tmProteins)} TM proteins</span></a>
-          <a href="#/contacts"><span class="rv num">${fmt(c.contactCandidates)}</span><b>Contact sites</b><span>inter-organelle candidates</span></a>
-          <a href="#/slims"><span class="rv num">${fmt(c.slimCandidates)}</span><b>Structure</b><span>candidate SLiMs and a complex structure pipeline</span></a>
-        </div>
-      </section>
-
-      <h2 class="home-h">New beyond UniProt and existing databases <a class="small" href="#/new">see all →</a></h2>
-      <section class="grid g4 new-tiles" style="margin-bottom:30px">
-        <a class="card stat" href="#/new?s=loc"><div class="v num">${fmt(c.newLoc)}</div><div class="l">new protein localizations <span class="nb">NEW</span></div></a>
-        <a class="card stat" href="#/new?s=topo"><div class="v num">${fmt(c.novelLoops)}</div><div class="l">new membrane-loop sides <span class="nb">NEW</span></div></a>
-        <a class="card stat" href="#/new?s=slim"><div class="v num">${fmt(c.slimCandidates)}</div><div class="l">candidate short linear motifs <span class="nb">NEW</span></div></a>
-        <a class="card stat" href="#/new?s=contact"><div class="v num">${fmt(c.newContacts)}</div><div class="l">contact-site candidates not in databases <span class="nb">NEW</span></div></a>
-      </section>
-
-      <h2 class="home-h">How DUC-XL-MS complements existing interactome resources</h2>
-      <section style="margin-bottom:30px">
-        <div class="cmp-wrap"><table class="cmp">
-          <colgroup><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:18%"></colgroup>
-          <thead><tr><th></th><th>AP-MS interactome<br><span class="small"><a href="https://bioplex.hms.harvard.edu/" target="_blank" rel="noopener">BioPlex ↗</a></span></th><th>AP-MS interactome<br><span class="small"><a href="https://opencell.czbiohub.org/" target="_blank" rel="noopener">OpenCell ↗</a></span></th><th>Association database<br><span class="small"><a href="https://string-db.org/" target="_blank" rel="noopener">STRING ↗</a></span></th><th>Endosome XL-MS interactome<br><span class="small"><a href="https://endomap.hms.harvard.edu/" target="_blank" rel="noopener">EndoMAP ↗</a></span></th><th class="us">DUC-XL-MS Atlas<br><span class="small">this study</span></th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Measurement</th><td>Co-purification with an overexpressed tagged bait</td><td>Co-purification with an endogenously tagged bait</td><td>Integrated association scores</td><td>Cross-linking after endosome enrichment</td><td class="us">Cross-linking of whole-cell lysate, before fractionation</td></tr>
-            <tr><th scope="row">Direct contact</th><td><span class="no">Not resolved</span> — direct and indirect complex members</td><td><span class="no">Not resolved</span> — direct and indirect complex members</td><td><span class="no">Not resolved</span> — functional association, not necessarily physical</td><td><span class="yes">Yes</span></td><td class="us"><span class="yes">Yes</span> — the two residues lie within cross-linker reach</td></tr>
-            <tr><th scope="row">Binding site</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span> — residue on both proteins</td><td class="us"><span class="yes">Yes</span> — residue on both proteins, for every link</td></tr>
-            <tr><th scope="row">Scale</th><td>Whole cell<br><span class="small muted">HEK293T, HCT116</span></td><td>Whole cell<br><span class="small muted">HEK293T</span></td><td><span class="no">Not cell-specific</span> — integrated across sources and organisms</td><td>Single organelle<br><span class="small muted">early endosomes, HEK293</span></td><td class="us">Whole cell<br>HEK293: ${fmt(c.residuePairs.HEK293)} residue pairs, ${fmt(c.interPPIs.HEK293)} PPIs<br>Jurkat: ${fmt(c.residuePairs.Jurkat)} residue pairs, ${fmt(c.interPPIs.Jurkat)} PPIs</td></tr>
-            <tr><th scope="row">Weak, transient contacts</th><td>Often lost during lysis and purification</td><td>Often lost during lysis and purification</td><td>Only where previously reported</td><td>Cytosol-facing endosomal machinery partly lost during endosome enrichment</td><td class="us">Preserved: cross-linking before any purification</td></tr>
-            <tr><th scope="row">Additional readouts</th><td><span class="no">None</span></td><td>Protein localization by live-cell imaging</td><td><span class="no">None</span></td><td>Structural models of endosomal complexes</td><td class="us">Organelle localization, membrane side of loops, contact sites, structural restraints</td></tr>
-          </tbody></table></div>
-        <p class="small muted" style="margin:10px 0 0">The approaches are complementary: they share a common core of PPIs, PPI overlap between datasets is low even for the same method, and AP-MS is more sensitive for low-abundance interactors. See <a href="#/systems">Systems</a> for the overlap and the augmented core interactome.</p>
-      </section>
-      ${footer()}`;
-    App.wireSearch($("#hero-q"), $("#hero-suggest"));
-    $("#hero-go").onclick = () => { const a = App.resolve($("#hero-q").value) ?? (App.search($("#hero-q").value)[0] != null ? App.P.acc[App.search($("#hero-q").value)[0]] : null); if (a) location.hash = `#/protein/${a}`; };
-    App.bindTips(el);
-    if (exAcc) {
-      const det = await App.details(exAcc);
-      const host = $("#hero-imap");
-      if (host) viz.interfaceMap(host, exAcc, det, { len: App.prot(exAcc).len, max: 9, compact: true });
-    }
+        <div class="landing-foot num">${fmt(c.proteinsCrosslinked)} cross-linked proteins · ${fmt(c.interPPIs.HEK293)} PPIs in HEK293 and ${fmt(c.interPPIs.Jurkat)} in Jurkat · ${fmt(c.residuePairs.HEK293)} and ${fmt(c.residuePairs.Jurkat)} residue pairs</div>
+      </section>`;
   };
 
   /* ── interface-resolved proteins: list of every cross-linked protein ── */
@@ -455,62 +421,64 @@
   };
 
   /* ── network ──────────────────────────────────────────────────────────── */
-  // Levels: the whole map (Louvain groups, links between groups hidden by default); a group;
-  // the subnetwork of a clicked protein (it, its partners and the links among them); the residue
-  // view (d3), where proteins can be drawn as sequence bars and cross-links run residue to residue.
-  // "← back", Esc or a click on the background goes up one level.
+  // One-screen tool: toolbar, map and a detail panel on the right. A click highlights a protein's subnetwork
+  // on the map (the rest dimmed); an edge or a double-click opens the residue view (d3), where every protein
+  // can be a node or a sequence bar. "← back", Esc or the background goes up one level; Back / Forward step
+  // through the views opened.
   views.network = async (el, focusAcc) => {
     const [net, grp] = await Promise.all([App.network(), App.load("network_groups")]);
     const groups = grp.groups, bigGroups = groups.filter((g) => g.kind === "c").sort((a, b) => b.count - a.count);
+    const sw = (c, dash) => `<span class="sw${dash ? " dash" : ""}" style="${dash ? `border-color:${c}` : `background:${c}`}"></span>`;
+    // one-screen tool: toolbar, map with a detail panel on the right
     el.innerHTML = `
-      <div class="page-head"><div class="eyebrow">Systems</div><h1>Interactome network</h1>
-        <p>${fmt(net.edges.length)} PPIs among ${fmt(net.nodes.length)} proteins in the HEK293 + Jurkat core interactome, in one ForceAtlas2 (LinLog) layout where tightly cross-linked assemblies form clusters; colour marks the compartment. The map opens on ${fmt(bigGroups.length)} groups of densely connected proteins: click a group to zoom in, a protein for its subnetwork, and double-click a protein for the residue view.</p></div>
-      <div class="net-layout" id="net-layout">
-        <div class="card net-panel">
-          <h3>Find protein</h3>
-          <input type="search" id="net-q" placeholder="Gene symbol" style="width:100%">
-          <h3>Edge evidence</h3>
-          <div class="check-list" id="net-src">
-            ${[[1, "DUC-XL-MS · HEK293"], [2, "DUC-XL-MS · Jurkat"], [4, "Augmented · BioPlex 3.0"], [8, "Augmented · OpenCell"], [16, "Augmented · EndoMAP"]]
-              .map(([b, l]) => `<label><input type="checkbox" value="${b}"${b < 4 ? " checked" : ""}> ${l}</label>`).join("")}
-          </div>
-          <div class="small muted">Augmented edges (no residue-level evidence) are off by default.</div>
-          <h3>Minimum residue pairs</h3>
-          <div class="range-row"><input type="range" id="net-rp" min="0" max="10" value="0"><span id="net-rp-v" class="num">0</span></div>
-          <div class="small muted">Applies to cross-linked edges.</div>
-          <h3>Display</h3>
-          <div class="check-list">
-            <label><input type="checkbox" id="net-glab" checked> group names</label>
-            <label><input type="checkbox" id="net-cross"> links between groups</label>
-          </div>
-          <h3>Compartment</h3>
-          <select id="net-org" style="width:100%"><option value="">All compartments</option>${App.meta.compartments.map((c) => `<option value="${c}">${esc(App.orgLabel(c))}</option>`).join("")}<option value="__none">Unassigned only</option></select>
-          <div class="legend" style="flex-direction:column;gap:4px;margin-top:12px">${App.meta.compartments.map((c) => `<span><span class="dot" style="background:${App.orgColor(c)};margin-right:6px"></span>${esc(App.orgLabel(c))}</span>`).join("")}<span><span class="dot" style="background:var(--aug);margin-right:6px"></span>Unassigned</span></div>
+      <div class="net-app" id="net-app">
+        <div class="net-toolbar">
+          <h1>Interactome network</h1>
+          <span class="net-stats num" id="net-stats"></span>
+          <input type="search" id="net-q" list="net-genes" placeholder="Gene or accession" autocomplete="off" aria-label="Find a protein in the network">
+          <datalist id="net-genes">${net.nodes.map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist>
+          <span class="net-src" id="net-src"><span class="muted">Cross-linked</span>
+            <label><input type="checkbox" value="1" checked> ${sw(viz.CELL_COLORS[1])}HEK293</label>
+            <label><input type="checkbox" value="2" checked> ${sw(viz.CELL_COLORS[2])}Jurkat</label>
+            <span class="muted" title="Edges added by triadic closure from another resource; no residue-level evidence">Augmented</span>
+            ${[[4, "BioPlex"], [8, "OpenCell"], [16, "EndoMAP"]].map(([b, l]) => `<label><input type="checkbox" value="${b}"> ${l}</label>`).join("")}
+          </span>
+          <label>Min residue pairs <select id="net-rp">${[1, 2, 3, 5, 10].map((v) => `<option value="${v}">${v}</option>`).join("")}</select></label>
+          <label>Compartment <select id="net-org"><option value="">all</option>${App.meta.compartments.map((c) => `<option value="${c}">${esc(App.orgLabel(c))}</option>`).join("")}<option value="__none">unassigned only</option></select></label>
+          <label><input type="checkbox" id="net-cross"> links between groups</label>
+          <label><input type="checkbox" id="net-glab"> group names</label>
+          <span class="net-btns"><button class="btn small" id="nav-back" title="Back one step" disabled>← Back</button><button class="btn small" id="nav-fwd" title="Forward one step" disabled>Forward →</button><button class="btn small" id="net-reset">Reset view</button><button class="btn small" id="net-fs" title="Full screen (Esc to leave)">⛶ Full screen</button></span>
         </div>
-        <div class="card net-canvas">
-          <div id="sigma"></div>
-          <svg id="net-sub" hidden aria-label="Residue view of the selected subnetwork"></svg>
-          <div class="net-subbar" id="net-subbar" hidden>
-            <button class="btn small" id="sub-back">← Subnetwork</button><span class="muted" id="sub-info"></span>
-            <label><input type="checkbox" id="sub-pp" checked> links among partners</label>
-            <button class="btn small" id="sub-bars">All as bars</button><button class="btn small" id="sub-nodes">All as nodes</button>
-            <span class="muted">double-click a protein to toggle its sequence bar · click a link for its residue pairs</span>
+        <div class="net-main">
+          <div class="net-graph" id="net-graph">
+            <div id="sigma"></div>
+            <canvas id="sub-canvas" hidden></canvas>
+            <svg id="net-sub" hidden aria-label="Residue view of the selected subnetwork"></svg>
+            <div class="net-float" id="net-cta" hidden><button class="btn small primary" id="net-open">Open residue view</button><span class="muted">sequence bars with the cross-linked residues</span></div>
+            <div class="net-float" id="net-subbar" hidden>
+              <button class="btn small" id="sub-back">← Full map</button><span class="muted" id="sub-info"></span>
+              <label><input type="checkbox" id="sub-pp" checked> links among partners</label>
+              <button class="btn small" id="sub-bars">All as bars</button><button class="btn small" id="sub-nodes">All as nodes</button>
+              <label title="On: the other proteins make room while you drag one. Off: only the dragged protein moves."><input type="checkbox" id="sub-live" checked> live layout</label>
+              <span class="muted">double-click a protein to switch between node and sequence bar</span>
+            </div>
+            <div class="net-zoom"><button type="button" id="z-in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="z-out" title="Zoom out" aria-label="Zoom out">−</button><button type="button" id="z-fit" title="Fit" aria-label="Fit to view">⌂</button></div>
+            <div class="net-hint" id="net-hint"></div>
           </div>
-          <button class="btn small primary net-back" id="net-back" hidden></button>
-          <div class="net-count" id="net-count"></div>
-          <div class="net-hint" id="net-hint"></div>
-          <button class="btn small net-fs" id="net-fs" title="Full screen (Esc to leave)">⛶ Full screen</button>
+          <aside class="net-side" id="net-side"></aside>
         </div>
-        <div class="card net-panel" id="net-side"></div>
       </div>`;
 
-    const HINT = "Scroll to zoom · click a group or protein to zoom in · double-click a protein for the residue view · Esc or the background goes back";
+    const HINT = "Names appear as you zoom in. Click a protein to highlight its partners; click an edge or double-click a protein for the residue view. The background or Esc goes back.";
+    const SUB_HINT = "Click a link for its residue pairs · drag a protein and it stays where you drop it";
     $("#net-hint").textContent = HINT;
     const G = new graphology.Graph({ multi: false, type: "undirected" });
     const aug = App.cssVar("--aug") || "#a0a3aa";
+    let maxSize = 1;
     net.nodes.forEach((g, i) => {
-      const loc = App.locList(App.nodeLoc(net, i));
-      G.addNode(i, { kind: "p", x: net.xy[i][0], y: net.xy[i][1], label: g, grp: grp.of[i], size: 0.8 + Math.min(4.5, Math.log2(net.adj[i].length + 1) * 0.5), color: loc[0] ? App.meta.organelleColors[loc[0]] : aug, loc });
+      const loc = App.locList(App.nodeLoc(net, i)), size = 0.8 + Math.min(4.5, Math.log2(net.adj[i].length + 1) * 0.5);
+      maxSize = Math.max(maxSize, size);
+      G.addNode(i, { kind: "p", x: net.xy[i][0], y: net.xy[i][1], label: g, grp: grp.of[i], size, color: loc[0] ? App.meta.organelleColors[loc[0]] : aug, loc });
     });
     net.edges.forEach((e, k) => {
       if (G.hasEdge(e[0], e[1])) return;
@@ -522,16 +490,20 @@
     // group names: one tiny label node per group of at least 15 proteins
     bigGroups.filter((g) => g.count >= 15).forEach((g) => G.addNode("m:" + g.id, { kind: "m", gid: g.id, x: g.x, y: g.y, label: g.label, size: 0.1 }));
 
-    const st = { src: 3, rp: 0, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: false, glab: true };
+    const st = { src: 3, rp: 1, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: false, glab: false };
     const edgeOk = (a) => (a.mask & st.src) && (!App.isOriginal(a.mask) || a.rp >= st.rp || !(a.mask & 3));
     const nodeOk = (n, a) => !st.org || (st.org === "__none" ? !a.loc.length : a.loc.includes(st.org));
     const baseOk = (k, a) => { const [s, t] = G.extremities(k); return edgeOk(a) && nodeOk(s, G.getNodeAttributes(s)) && nodeOk(t, G.getNodeAttributes(t)); };
     const rgba = (hex, al) => { const h = String(hex).trim().replace("#", ""); if (h.length < 6) return hex; const v = parseInt(h.slice(0, 6), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${al})`; };
+    const pairColor = (m) => viz.CELL_COLORS[m] || App.cssVar("--muted");
     let C = {};
-    const palette = () => { C = { edge: rgba(App.cssVar("--net-edge"), 0.55), aug: rgba(aug, 0.35), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), accent: App.cssVar("--accent") }; };
+    const palette = () => { C = { edge: rgba(App.cssVar("--net-edge"), 0.55), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
     palette();
     const renderer = new Sigma(G, $("#sigma"), {
-      labelRenderedSizeThreshold: 9, labelDensity: 0.08, labelColor: { color: App.cssVar("--ink") }, zIndex: true,
+      // no names at the default zoom: a name appears once its node is drawn larger than the largest node at zoom 1,
+      // so zooming in brings in the hubs first; sigma's label grid keeps names from overlapping
+      labelRenderedSizeThreshold: maxSize + 0.5, labelDensity: 0.14, labelGridCellSize: 60, labelColor: { color: C.ink }, zIndex: true,
+      minCameraRatio: 0.01, maxCameraRatio: 1.5,
       enableEdgeEvents: true, enableEdgeClickEvents: true, enableEdgeHoverEvents: true,
       // label box of the selected protein in the theme's surface colour (sigma's default box is always white)
       hoverRenderer: (ctx, d, s) => {
@@ -549,21 +521,21 @@
         } else ctx.arc(d.x, d.y, radius, 0, Math.PI * 2);
         ctx.closePath(); ctx.fill();
         ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
-        if (d.label) { ctx.fillStyle = App.cssVar("--ink"); ctx.fillText(d.label, d.x + d.size + 3, d.y + size / 3); }
+        if (d.label) { ctx.fillStyle = C.ink; ctx.fillText(d.label, d.x + d.size + 3, d.y + size / 3); }
       },
       nodeReducer: (n, a) => {
         const r = { ...a };
         if (a.kind === "m") {
           r.hidden = !st.glab || st.sel != null || (st.grp != null && st.grp !== a.gid);
-          r.forceLabel = true; r.color = C.bg; r.zIndex = 3;
+          r.forceLabel = true; r.color = C.bg; r.zIndex = 4;
           return r;
         }
         if (!nodeOk(n, a) || (!a.orig && !(st.src & 28))) { r.hidden = true; return r; }
         if (st.sel != null) {
-          // subnetwork: only the selected protein and its partners stay on the map
-          if (+n === st.sel) { r.highlighted = true; r.zIndex = 2; r.size = a.size + 3; }
-          else if (st.neigh.has(+n)) { r.zIndex = 1; r.forceLabel = st.neigh.size < 60; }
-          else r.hidden = true;
+          // subnetwork highlighted; the rest of the map stays visible, dimmed
+          if (+n === st.sel) { r.highlighted = true; r.forceLabel = true; r.zIndex = 3; r.size = a.size + 3; }
+          else if (st.neigh.has(+n)) { r.zIndex = 2; r.forceLabel = st.neigh.size <= 60; r.size = Math.max(a.size, 2.5); }
+          else { r.color = C.dim; r.label = ""; r.zIndex = 0; }
         } else if (st.grp != null && a.grp !== st.grp) { r.color = C.dim; r.label = ""; r.zIndex = 0; }
         return r;
       },
@@ -572,23 +544,29 @@
         if (!baseOk(k, a)) { r.hidden = true; return r; }
         const [s, t] = G.extremities(k), orig = App.isOriginal(a.mask);
         r.color = orig ? C.edge : C.aug;
-        if (k === st.edge) { r.size = 3.5; r.color = C.accent; r.zIndex = 2; return r; }
         if (st.sel != null) {
-          if (+s === st.sel || +t === st.sel) { r.size = Math.max(a.size, 1.2); r.color = orig ? C.ink2 : aug; r.zIndex = 1; }
-          else if (st.neigh.has(+s) && st.neigh.has(+t)) { r.zIndex = 0; }   // links among partners
-          else r.hidden = true;
+          const touches = +s === st.sel || +t === st.sel;
+          if (touches) { r.color = orig ? pairColor(a.mask & 3) : aug; r.size = Math.max(a.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
+          else if (st.neigh.has(+s) && st.neigh.has(+t)) r.zIndex = 1;   // links among partners
+          else if (a.cross && !st.cross) r.hidden = true;
+          else { r.color = C.dim; r.zIndex = 0; }
           return r;
         }
         if (a.cross && !st.cross) { r.hidden = true; return r; }
-        if (st.grp != null && G.getNodeAttribute(s, "grp") !== st.grp && G.getNodeAttribute(t, "grp") !== st.grp) r.hidden = true;
+        if (st.grp != null && G.getNodeAttribute(s, "grp") !== st.grp && G.getNodeAttribute(t, "grp") !== st.grp) { r.color = C.dim; r.zIndex = 0; }
         return r;
       },
     });
     const count = () => {
-      let ne = 0; G.forEachEdge((k, a) => { if (baseOk(k, a) && (st.cross || !a.cross)) ne++; });
-      $("#net-count").textContent = `${fmt(ne)} edges shown${st.cross ? "" : " (links between groups hidden)"}`;
+      let ne = 0; const seen = new Set();
+      G.forEachEdge((k, a, s, t) => { if (baseOk(k, a) && (st.cross || !a.cross)) { ne++; seen.add(s); seen.add(t); } });
+      $("#net-stats").innerHTML = `<b>${fmt(seen.size)}</b> proteins · <b>${fmt(ne)}</b> PPIs shown`;
     };
-    const refresh = () => { renderer.refresh(); count(); subHighlight(); updateBack(); };
+    const updateCta = () => {
+      $("#net-cta").hidden = !!sub || st.sel == null;
+      if (st.sel != null) $("#net-open").textContent = `Open residue view of ${net.nodes[st.sel]}`;
+    };
+    const refresh = () => { renderer.refresh(); count(); subHighlight(); updateCta(); };
     // fit the camera to a set of proteins
     function fitNodes(list) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -597,14 +575,9 @@
       renderer.getCamera().animate({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, ratio: Math.min(1, Math.max(0.03, Math.max(x1 - x0, y1 - y0) * 1.3)) }, { duration: 500 });
     }
     const groupMembers = (gid) => { const m = []; grp.of.forEach((g, i) => { if (g === gid) m.push(i); }); return m; };
+    const side = () => $("#net-side");
 
     // "back" goes up one level: residue view → subnetwork → group → whole network
-    function updateBack() {
-      const b = $("#net-back");
-      if (sub || (st.sel == null && st.grp == null)) { b.hidden = true; return; }
-      b.hidden = false;
-      b.textContent = st.sel != null && st.grp != null ? `← Group: ${groups[st.grp].label}` : "← Whole network";
-    }
     function back() {
       if (sub) return closeSub();
       if (st.sel != null && st.grp != null) return selectGroup(st.grp);
@@ -613,16 +586,23 @@
     function home() {
       st.sel = null; st.neigh = new Set(); st.edge = null; st.grp = null;
       const max = bigGroups[0]?.count || 1, small = groups.find((g) => g.kind === "s");
-      $("#net-side").innerHTML = `
-        <div class="eyebrow">Whole network</div>
-        <p class="small muted" style="margin:4px 0 10px">Groups of densely connected proteins (Louvain community detection), named after their three most connected proteins. Click a group to zoom to it; click a protein for its subnetwork.</p>
+      side().innerHTML = `
+        <h2>Whole network</h2>
+        <p class="small muted">Every protein is a node and every PPI an edge, in one ForceAtlas2 (LinLog) layout where tightly cross-linked assemblies gather into clusters. Node size follows the number of partners; colour marks the compartment.</p>
+        <p class="small muted">Click a protein and its subnetwork is highlighted on the map. Click an edge, or double-click a protein, for the residue view: each protein can be shown as a node or as a sequence bar with its cross-linked residues.</p>
+        <h3>Compartment</h3>
+        <div class="legend net-legend">${App.meta.compartments.map((c) => `<span><span class="dot" style="background:${App.orgColor(c)}"></span>${esc(App.orgLabel(c))}</span>`).join("")}<span><span class="dot" style="background:var(--aug)"></span>Unassigned</span></div>
+        <h3>Edges of a selected protein</h3>
+        <div class="legend net-legend">${[1, 2, 3].map((m) => `<span>${sw(viz.CELL_COLORS[m])}${viz.CELL_LABELS[m]}</span>`).join("")}<span>${sw(aug, true)}Augmented, no residue pairs</span></div>
         <h3>Groups by size</h3>
+        <p class="small muted" style="margin:-2px 0 6px">Densely connected proteins (Louvain), named after their three most connected members. Click one to zoom to it.</p>
         <div class="grp-list">${bigGroups.map((g) => `<a href="javascript:void 0" data-g="${g.id}"><span class="g">${esc(g.label)}</span><span class="bar"><i style="width:${Math.max(3, (100 * g.count) / max)}%"></i></span><span class="n num">${fmt(g.count)}</span></a>`).join("")}
         ${small ? `<a href="javascript:void 0" data-g="${small.id}"><span class="g muted">${esc(small.label)}</span><span class="bar"><i style="width:${Math.max(3, (100 * small.count) / max)}%"></i></span><span class="n num">${fmt(small.count)}</span></a>` : ""}</div>`;
       $$("#net-side [data-g]").forEach((l) => (l.onclick = () => selectGroup(+l.dataset.g)));
-      refresh(); renderer.getCamera().animatedReset({ duration: 400 });
+      refresh(); renderer.getCamera().animatedReset({ duration: 400 }); mark();
     }
     function selectGroup(gid) {
+      if (sub) closeSub(false);
       st.sel = null; st.neigh = new Set(); st.edge = null; st.grp = gid;
       const g = groups[gid], members = groupMembers(gid), inside = new Map(members.map((i) => [i, 0])), linked = new Map();
       G.forEachEdge((k, a, s, t) => {
@@ -633,54 +613,61 @@
       });
       const mem = [...inside.entries()].sort((x, y) => y[1] - x[1] || net.nodes[x[0]].localeCompare(net.nodes[y[0]]));
       const lk = [...linked.entries()].sort((x, y) => y[1] - x[1]).slice(0, 15);
-      $("#net-side").innerHTML = `
-        <a href="javascript:void 0" class="small" id="g-home">← All groups</a>
+      side().innerHTML = `
+        <a href="javascript:void 0" class="small" id="g-home">← Whole network</a>
         <div class="eyebrow" style="margin-top:8px">Group</div><h2 style="margin-bottom:6px">${esc(g.label)}</h2>
         <dl class="kv"><dt>Proteins</dt><dd>${fmt(g.count)}</dd><dt>PPIs inside</dt><dd>${fmt(g.ppis)}</dd><dt>Linked groups</dt><dd>${fmt(linked.size)}</dd></dl>
-        <h3 style="margin-top:14px">Proteins, most connected first</h3>
-        <div style="display:flex;flex-direction:column;gap:3px;font-size:13px">${mem.slice(0, 80).map(([i, d]) => `<a href="javascript:void 0" data-n="${i}" style="display:flex;justify-content:space-between;gap:6px"><span>${esc(net.nodes[i])}</span><span class="muted num">${d} in group</span></a>`).join("")}</div>
+        <h3>Proteins, most connected first</h3>
+        <div class="net-list">${mem.slice(0, 80).map(([i, d]) => `<a href="javascript:void 0" data-n="${i}"><span>${esc(net.nodes[i])}</span><span class="muted num">${d} in group</span></a>`).join("")}</div>
         ${mem.length > 80 ? `<div class="small muted" style="margin-top:4px">${fmt(mem.length - 80)} more; search to find them</div>` : ""}
-        ${lk.length ? `<h3 style="margin-top:14px">PPIs to other groups</h3><div class="grp-list">${lk.map(([o, n]) => `<a href="javascript:void 0" data-g="${o}"><span class="g">${esc(groups[o].label)}</span><span class="n num">${fmt(n)}</span></a>`).join("")}</div>` : ""}`;
+        ${lk.length ? `<h3>PPIs to other groups</h3><div class="grp-list">${lk.map(([o, n]) => `<a href="javascript:void 0" data-g="${o}"><span class="g">${esc(groups[o].label)}</span><span class="n num">${fmt(n)}</span></a>`).join("")}</div>` : ""}`;
       $("#g-home").onclick = home;
       $$("#net-side [data-n]").forEach((l) => (l.onclick = () => select(+l.dataset.n, true)));
       $$("#net-side [data-g]").forEach((l) => (l.onclick = () => selectGroup(+l.dataset.g)));
-      refresh(); fitNodes(members);
+      refresh(); fitNodes(members); mark();
     }
-    function select(i, fit) {
-      if (i == null) return home();
-      if (!nodeOk(i, G.getNodeAttributes(i))) { st.org = ""; $("#net-org").value = ""; }
+    function setSel(i) {
       st.sel = i; st.neigh = new Set(); st.edge = null;
       G.forEachEdge(i, (k, a, s, t) => { if (edgeOk(a)) st.neigh.add(+s === i ? +t : +s); });
+    }
+    // side panel of one protein: its partners, best supported first
+    function nodePanel(i) {
       const a = G.getNodeAttributes(i), acc = net.acc[i], gi = groups[a.grp];
       const partners = [...st.neigh].map((o) => {
-        const k = G.edge(i, o), ea = G.getEdgeAttributes(k);
+        const ea = G.getEdgeAttributes(G.edge(i, o));
         return { o, gene: net.nodes[o], mask: ea.mask, rp: ea.rp };
       }).sort((x, y) => y.rp - x.rp || x.gene.localeCompare(y.gene));
       const subBtn = sub && sub.center === i ? "" : `<button class="btn small primary" id="net-open-sub">${sub ? "Centre residue view here" : "Open residue view →"}</button>`;
-      $("#net-side").innerHTML = `
-        <a href="javascript:void 0" class="small" id="p-back">${st.grp != null ? `← Group: ${esc(groups[st.grp].label)}` : "← Whole network"}</a>
-        <div class="eyebrow" style="margin-top:8px">Selected</div><h2 style="margin-bottom:4px">${esc(a.label)}</h2>
+      side().innerHTML = `
+        <a href="javascript:void 0" class="small" id="p-back">${sub ? "← Full map" : st.grp != null ? `← Group: ${esc(groups[st.grp].label)}` : "← Whole network"}</a>
+        <div class="eyebrow" style="margin-top:8px">Protein</div><h2 style="margin-bottom:4px">${esc(a.label)}</h2>
         ${gi ? `<div class="small muted" style="margin-bottom:6px">group: <a href="javascript:void 0" id="p-grp">${esc(gi.label)}</a></div>` : ""}
         <div class="chips" style="margin-bottom:10px">${App.orgChips(a.loc.join(";"))}</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">${subBtn}${acc && App.idx.byAcc.has(acc) ? `<a class="btn small" href="#/protein/${esc(acc)}">Open protein page →</a>` : ""}</div>
-        ${subBtn && !sub ? `<div class="small muted" style="margin-top:4px">sequence bars with the cross-linked residues · or double-click the protein</div>` : ""}
-        <h3 style="margin-top:14px">${partners.length} partners shown</h3>
-        <div class="small muted" style="margin:-4px 0 6px">Click a partner to see the cross-linked residues.</div>
-        <div style="display:flex;flex-direction:column;gap:3px;font-size:13px">${partners.slice(0, 150).map((p) => `<a href="javascript:void 0" data-n="${p.o}" style="display:flex;justify-content:space-between;gap:6px"><span>${esc(p.gene)}</span><span>${App.srcBadges(p.mask)}${p.rp ? `<span class="muted num"> ${p.rp}</span>` : ""}</span></a>`).join("")}</div>`;
-      $$("#net-side [data-n]").forEach((l) => (l.onclick = () => showEdge(i, +l.dataset.n)));
+        <h3>${fmt(partners.length)} partners shown</h3>
+        <div class="small muted" style="margin:-4px 0 6px">Click a partner for the residue view of the two proteins.</div>
+        <div class="net-list">${partners.slice(0, 150).map((p) => `<a href="javascript:void 0" data-n="${p.o}"><span>${esc(p.gene)}</span><span>${App.srcBadges(p.mask)}${p.rp ? `<span class="muted num"> ${p.rp}</span>` : ""}</span></a>`).join("")}</div>
+        ${partners.length > 150 ? `<div class="small muted" style="margin-top:4px">${fmt(partners.length - 150)} more partners</div>` : ""}`;
+      $$("#net-side [data-n]").forEach((l) => (l.onclick = () => openEdge(i, +l.dataset.n)));
       $("#p-back").onclick = back;
       const pg = $("#p-grp"); if (pg) pg.onclick = () => selectGroup(a.grp);
       const ob = $("#net-open-sub"); if (ob) ob.onclick = () => openSub(i);
-      refresh();
-      if (fit && !sub) fitNodes([st.sel, ...st.neigh]);
     }
-    // residue pairs behind one edge: both sequences as bars, each cross-link as a line between its two lysines
+    // a click highlights the protein's subnetwork on the map; in the residue view it marks the protein there
+    function select(i, fit) {
+      if (i == null) return home();
+      if (!nodeOk(i, G.getNodeAttributes(i))) { st.org = ""; $("#net-org").value = ""; }
+      setSel(i); nodePanel(i); refresh();
+      if (sub) { if (!sub.byKey.has(i)) openSub(i); }
+      else if (fit) fitNodes([i, ...st.neigh]);
+      mark();
+    }
+    // side panel of one interaction: both sequences as bars, each cross-link as a line between its two lysines
     async function showEdge(i, o) {
       const k = G.edge(i, o); if (k == null) return;
-      if (st.sel !== i && st.sel !== o) select(i);
-      st.edge = k; refresh();
+      if (st.sel !== i && st.sel !== o) setSel(i);
+      st.edge = k; refresh(); mark();
       const ea = G.getEdgeAttributes(k), A = net.acc[i], B = net.acc[o], gA = net.nodes[i], gB = net.nodes[o];
-      const side = $("#net-side");
       const head = `<a href="javascript:void 0" id="edge-back" class="small">← ${esc(net.nodes[st.sel])} partners</a>
         <div class="eyebrow" style="margin-top:8px">Interaction</div><h2 style="margin-bottom:4px">${esc(gA)} – ${esc(gB)}</h2>
         <div style="margin-bottom:8px">${App.srcBadges(ea.mask)}</div>`;
@@ -689,10 +676,10 @@
       const wire = () => { const b = $("#edge-back"); if (b) b.onclick = () => select(st.sel); };
       if (!App.isOriginal(ea.mask)) {
         const e = net.edges[k];
-        side.innerHTML = head + `<p class="small">No residue-level evidence: this edge was added by triadic closure because ${esc(App.srcText(ea.mask))} reports it and both proteins share DUC-XL-MS neighbours${e?.[5] ? ` (${esc(e[5])})` : ""}.</p><div style="display:flex;flex-wrap:wrap;gap:6px">${pageBtns}</div>`;
+        side().innerHTML = head + `<p class="small">No residue-level evidence: this edge was added by triadic closure because ${esc(App.srcText(ea.mask))} reports it and both proteins share DUC-XL-MS neighbours${e?.[5] ? ` (${esc(e[5])})` : ""}.</p><div style="display:flex;flex-wrap:wrap;gap:6px">${pageBtns}</div>`;
         return wire();
       }
-      side.innerHTML = head + `<div class="loading">Loading residue pairs…</div>`; wire();
+      side().innerHTML = head + `<div class="loading">Loading residue pairs…</div>`; wire();
       const det = A ? await App.details(A) : null;
       if (st.edge !== k) return;
       const pairs = (det?.xl || []).filter((x) => x[0] === B && x[3] & st.src & 3).sort((x, y) => x[1] - y[1]);
@@ -707,25 +694,41 @@
         s += `<line x1="${Xa(x[1])}" y1="26" x2="${Xb(x[2])}" y2="104" stroke="${viz.CELL_COLORS[x[3]]}" stroke-width="1.6" stroke-opacity=".8" data-tip="${tip}"/>
           <circle cx="${Xa(x[1])}" cy="23" r="3.5" fill="${viz.CELL_COLORS[x[3]]}" data-tip="${tip}"/><circle cx="${Xb(x[2])}" cy="107" r="3.5" fill="${viz.CELL_COLORS[x[3]]}" data-tip="${tip}"/>`;
       }
-      side.innerHTML = head + `<h3>${fmt(pairs.length)} cross-linked residue pair${pairs.length === 1 ? "" : "s"}</h3>
+      side().innerHTML = head + `<h3>${fmt(pairs.length)} cross-linked residue pair${pairs.length === 1 ? "" : "s"}</h3>
         <svg viewBox="0 0 ${W} 134" width="100%" role="img">${s}</svg>
         <div class="tbl-wrap" style="max-height:220px;margin:8px 0 10px"><table><thead><tr><th>${esc(gA)}</th><th>${esc(gB)}</th><th>Cell line</th></tr></thead><tbody>${
           pairs.map((x) => `<tr><td class="mono">K${x[1]}</td><td class="mono">K${x[2]}</td><td>${viz.CELL_LABELS[x[3]]}</td></tr>`).join("")}</tbody></table></div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">${pageBtns}</div>`;
       wire();
     }
+    // an edge opens the residue view of its two proteins, both as sequence bars, the partner's bar right below the centre bar
+    async function openEdge(i, o) {
+      if (G.edge(i, o) == null) return;
+      if (sub && sub.byKey.has(i) && sub.byKey.has(o)) {
+        [i, o].forEach((n) => { const d = sub.byKey.get(n); if (!d.bar) toggleBar(d, true); });
+        settle(80);
+      } else await openSub(st.sel === o ? o : i, [i, o]);
+      if (!sub) return;
+      if (o === sub.center) [i, o] = [o, i];
+      if (i === sub.center) pinPartner(o);
+      subFit(false);
+      showEdge(i, o);
+    }
 
-    /* ── residue view (d3) ── */
+    /* ── residue view: proteins as nodes or sequence bars (d3), links painted on a canvas underneath ── */
     let sub = null, pairData = null;
     const barSet = new Set();
     const nodeR = (d) => Math.min(14, 5 + Math.sqrt(d.deg) * 0.55);
     const seqLen = (d) => d.len || d.maxres || 1;
     const barW = (d) => Math.max(90, Math.min(480, seqLen(d) * 0.35));
     const lx = (d, res) => -d.w / 2 + (Math.min(res, seqLen(d)) - 1) / Math.max(1, seqLen(d) - 1) * d.w;
-    const pairColor = (m) => viz.CELL_COLORS[m] || App.cssVar("--muted");
-    async function openSub(center) {
+    const live = () => $("#sub-live").checked;
+    async function openSub(center, bars = []) {
       if (!pairData) { $("#net-hint").textContent = "Loading residue pairs…"; pairData = await App.load("network_pairs"); }
       if (sub) sub.sim.stop();
+      if (!sub || sub.center !== center) barSet.clear();
+      barSet.add(center); bars.forEach((b) => barSet.add(b));
+      setSel(center);
       const cells = st.src & 3, nodes = [], byKey = new Map();
       const add = (i) => {
         const acc = net.acc[i], a = G.getNodeAttributes(i);
@@ -742,19 +745,17 @@
         if (!isC && !allowPP) { dropped++; return; }
         const e = net.edges[k], orig = (a.mask & cells) !== 0;
         const pairs = orig ? (pairData.inter[k] || []).filter((p) => p[2] & cells) : [];
-        links.push({ k: +k, source: byKey.get(e[0]), target: byKey.get(e[1]), pairs, aug: !orig, center: isC, mask: a.mask });
+        links.push({ key: k, source: byKey.get(e[0]), target: byKey.get(e[1]), pairs, aug: !orig, center: isC, mask: a.mask });
       });
       if (links.length > 5000) { const keep = links.filter((l) => l.center); dropped += links.length - keep.length; links.length = 0; links.push(...keep); }
       links.forEach((l) => l.pairs.forEach((p) => { l.source.maxres = Math.max(l.source.maxres, p[0]); l.target.maxres = Math.max(l.target.maxres, p[1]); }));
       nodes.forEach((d) => { d.intra = (pairData.intra[d.i] || []).filter((p) => p[2] & cells); d.intra.forEach((p) => { d.maxres = Math.max(d.maxres, p[0], p[1]); }); d.w = barW(d); });
+      const adj = new Map(); links.forEach((l) => [l.source, l.target].forEach((d) => { let arr = adj.get(d); if (!arr) adj.set(d, (arr = [])); arr.push(l); }));
 
       const svg = d3.select("#net-sub"); svg.selectAll("*").remove(); svg.classed("many", nodes.length > 150);
       const g = svg.append("g");
-      const zoom = d3.zoom().scaleExtent([0.08, 8]).on("zoom", (ev) => g.attr("transform", ev.transform));
+      const zoom = d3.zoom().scaleExtent([0.08, 8]).on("zoom", (ev) => { g.attr("transform", ev.transform); drawLinks(); });
       svg.call(zoom).on("dblclick.zoom", null);
-      const linkSel = g.append("g").selectAll("g").data(links).join("g").attr("class", (l) => "lk" + (l.aug ? " aug" : ""))
-        .on("click", (ev, l) => { ev.stopPropagation(); showEdge(l.source.i, l.target.i); });
-      linkSel.append("title").text((l) => `${l.source.gene} – ${l.target.gene}: ` + (l.aug ? `augmented (${App.srcText(l.mask)}), no residue pairs` : `${l.pairs.length} residue pair${l.pairs.length === 1 ? "" : "s"}`));
       const sim = d3.forceSimulation(nodes)
         .force("link", d3.forceLink(links).distance((l) => (l.center ? 120 : 80) + (l.source.bar ? l.source.w / 3 : 0) + (l.target.bar ? l.target.w / 3 : 0)).strength((l) => (l.center ? 0.5 : 0.12)))
         .force("charge", d3.forceManyBody().strength(nodes.length > 200 ? -50 : -180))
@@ -762,48 +763,71 @@
         .force("x", d3.forceX().strength(0.02)).force("y", d3.forceY().strength(0.02));
       let clickTimer = null;
       const nodeSel = g.append("g").selectAll("g").data(nodes).join("g").attr("class", "node")
-        .call(d3.drag().on("start", (ev, d) => { if (!ev.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
-          .on("drag", (ev, d) => { d.fx = ev.x; d.fy = ev.y; })
-          .on("end", (ev, d) => { if (!ev.active) sim.alphaTarget(0); if (d.i !== center) { d.fx = null; d.fy = null; } }))
+        // a dragged protein stays where it is dropped; with live layout off only that protein moves
+        .call(d3.drag().on("start", (ev, d) => { if (live() && !ev.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+          .on("drag", (ev, d) => { d.fx = ev.x; d.fy = ev.y; if (!live()) { d.x = ev.x; d.y = ev.y; subTick(); } })
+          .on("end", (ev, d) => { if (!ev.active) sim.alphaTarget(0); d.fx = ev.x; d.fy = ev.y; }))
         .on("click", (ev, d) => { ev.stopPropagation(); clearTimeout(clickTimer); clickTimer = setTimeout(() => select(d.i), 220); })
         .on("dblclick", (ev, d) => { ev.stopPropagation(); clearTimeout(clickTimer); toggleBar(d); });
-      svg.on("click", () => { if (st.edge != null || st.sel !== center) select(center); });
-      sub = { center, nodes, links, sim, svg, zoom, nodeSel, linkSel };
+      svg.on("click", (ev) => {
+        const hit = linkAt(ev); if (hit) return openEdge(hit.l.source.i, hit.l.target.i);
+        if (st.edge != null || st.sel !== center) select(center);
+      });
+      svg.on("mousemove.tip", subHover).on("mouseleave.tip", () => { App.tipHide(); if (sub && sub.hover) { sub.hover = null; drawLinks(); } });
+      sub = { center, nodes, links, adj, byKey, sim, svg, zoom, nodeSel, pinned: null, hover: null };
       nodeSel.each(function (d) { drawSubNode(d3.select(this), d); });
-      sim.on("tick", subTick);
-      $("#net-sub").removeAttribute("hidden"); $("#net-subbar").hidden = false; $("#sigma").style.visibility = "hidden"; $("#net-count").hidden = true;
-      $("#net-hint").textContent = "Drag proteins · scroll to zoom";
+      $("#net-sub").removeAttribute("hidden"); $("#sub-canvas").hidden = false; $("#net-subbar").hidden = false;
+      $("#sigma").style.visibility = "hidden"; $("#net-hint").textContent = SUB_HINT;
       $("#sub-info").textContent = `${net.nodes[center]}: ${fmt(nodes.length - 1)} partners, ${fmt(links.length)} links` + (dropped ? ` (${fmt(dropped)} links among partners not drawn)` : "");
-      subFit();
-      select(center);
+      settle(nodes.length > 400 ? 60 : nodes.length > 150 ? 120 : 250);
+      sim.on("tick", subTick);
+      subFit(false);
+      nodePanel(center); refresh();
+      if (live() && nodes.length > 1 && nodes.length <= 700) sim.alpha(0.12).restart();   // keeps settling for a moment after it opens
+      mark();
     }
-    function subFit() {
+    // run simulation ticks synchronously so the layout is settled before it is shown
+    function settle(ticks) { if (!sub) return; sub.sim.stop(); sub.sim.alpha(1).tick(ticks); subTick(); sub.sim.alpha(0.3); }
+    function subFit(animate) {
+      if (!sub || !sub.nodes.length) return;
+      const b = sub.svg.node().getBoundingClientRect(), bar = $("#net-subbar").getBoundingClientRect();
+      const top = bar.height ? bar.bottom - b.top + 12 : 12;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      sub.nodes.forEach((d) => { const hw = d.bar ? d.w / 2 : d.r + 30, hh = d.bar ? 40 : d.r + 20; x0 = Math.min(x0, d.x - hw); x1 = Math.max(x1, d.x + hw); y0 = Math.min(y0, d.y - hh); y1 = Math.max(y1, d.y + hh); });
+      const bw = Math.max(x1 - x0, 60), bh = Math.max(y1 - y0, 60);
+      const k = Math.min(1.4, Math.max(0.08, Math.min((b.width - 40) / bw, (b.height - top - 40) / bh)));
+      const t = d3.zoomIdentity.translate(b.width / 2 - ((x0 + x1) / 2) * k, top + (b.height - top) / 2 - ((y0 + y1) / 2) * k).scale(k);
+      if (animate) sub.svg.transition().duration(350).call(sub.zoom.transform, t); else sub.svg.interrupt().call(sub.zoom.transform, t);
+    }
+    function closeSub(reselect = true) {
       if (!sub) return;
-      const b = $("#net-sub").getBoundingClientRect(), n = sub.nodes.length, bars = sub.nodes.filter((d) => d.bar).length;
-      const k = (n > 300 ? 0.35 : n > 120 ? 0.55 : n > 40 ? 0.8 : 1) * (bars > n / 2 ? 0.6 : 1);
-      sub.svg.transition().duration(350).call(sub.zoom.transform, d3.zoomIdentity.translate(b.width / 2, b.height / 2).scale(k));
+      sub.sim.stop(); sub = null; barSet.clear();
+      $("#net-sub").setAttribute("hidden", ""); $("#sub-canvas").hidden = true; $("#net-subbar").hidden = true;
+      $("#sigma").style.visibility = ""; $("#net-hint").textContent = HINT; App.tipHide();
+      renderer.resize();
+      if (reselect && st.sel != null) select(st.sel, true); else refresh();
     }
-    function closeSub() {
+    // keep the chosen partner's bar right below the centre bar so the residue links between the two are readable
+    function pinPartner(o) {
       if (!sub) return;
-      sub.sim.stop(); sub = null;
-      $("#net-sub").setAttribute("hidden", ""); $("#net-subbar").hidden = true; $("#sigma").style.visibility = ""; $("#net-count").hidden = false;
-      $("#net-hint").textContent = HINT;
-      renderer.resize(); select(st.sel, true);
+      if (sub.pinned != null && sub.pinned !== o) { const p = sub.byKey.get(sub.pinned); if (p && p.i !== sub.center) { p.fx = null; p.fy = null; } }
+      const d = sub.byKey.get(o), c = sub.byKey.get(sub.center);
+      if (!d || d === c) { sub.pinned = null; return; }
+      d.fx = d.x = c.x; d.fy = d.y = c.y + 120; sub.pinned = o;
+      settle(120);
     }
-    function relayout() {
-      const fl = sub.sim.force("link"), fc = sub.sim.force("collide"); fl.distance(fl.distance()); fc.radius(fc.radius());
-    }
-    function toggleBar(d) {
+    function relayout() { const fl = sub.sim.force("link"), fc = sub.sim.force("collide"); fl.distance(fl.distance()); fc.radius(fc.radius()); }
+    function toggleBar(d, quiet) {
       d.bar = !d.bar; if (d.bar) barSet.add(d.i); else barSet.delete(d.i);
       sub.nodeSel.filter((x) => x === d).each(function (x) { drawSubNode(d3.select(this), x); });
-      relayout(); sub.sim.alpha(0.5).restart();
+      relayout(); if (!quiet) { sub.sim.alpha(0.5).restart(); mark(); }
     }
     function setAllBars(flag) {
       if (!sub) return;
       sub.nodes.forEach((d) => { d.bar = flag; if (flag) barSet.add(d.i); else barSet.delete(d.i); });
       sub.nodeSel.each(function (d) { drawSubNode(d3.select(this), d); });
       relayout(); sub.sim.force("charge").strength(flag ? (sub.nodes.length > 200 ? -120 : -400) : (sub.nodes.length > 200 ? -50 : -180));
-      sub.sim.alpha(0.8).restart(); subFit();
+      settle(sub.nodes.length > 400 ? 40 : 120); subFit(false); mark();
     }
     function drawSubNode(sel, d) {
       sel.selectAll("*").remove(); sel.classed("bar", d.bar);
@@ -817,60 +841,162 @@
       // intra-protein cross-links as arcs above the bar
       d.intra.forEach((p) => {
         const x1 = lx(d, p[0]), x2 = lx(d, p[1]), h = Math.min(60, 8 + Math.abs(x2 - x1) * 0.4);
-        sel.append("path").attr("class", "arc").style("stroke", pairColor(p[2])).attr("d", `M${x1.toFixed(1)} -8 Q${((x1 + x2) / 2).toFixed(1)} ${(-8 - h).toFixed(1)} ${x2.toFixed(1)} -8`);
+        sel.append("path").attr("class", "arc").style("stroke", pairColor(p[2])).attr("d", `M${x1.toFixed(1)} -8 Q${((x1 + x2) / 2).toFixed(1)} ${(-8 - h).toFixed(1)} ${x2.toFixed(1)} -8`)
+          .attr("data-a", p[0]).attr("data-b", p[1]).attr("data-f", p[2]);
       });
       sel.append("rect").attr("class", "seq").attr("x", -w / 2).attr("y", -8).attr("width", w).attr("height", 16).attr("rx", 3);
       // cross-linked lysines as ticks
       const ticks = new Map();
-      sub.links.forEach((l) => {
-        if (l.source === d) l.pairs.forEach((p) => ticks.set(p[0], (ticks.get(p[0]) || 0) | p[2]));
-        if (l.target === d) l.pairs.forEach((p) => ticks.set(p[1], (ticks.get(p[1]) || 0) | p[2]));
+      const addT = (res, f, who) => { const o = ticks.get(res) || { f: 0, n: 0, who: new Set() }; o.f |= f; o.n++; o.who.add(who); ticks.set(res, o); };
+      (sub.adj.get(d) || []).forEach((l) => {
+        if (l.source === d) l.pairs.forEach((p) => addT(p[0], p[2], l.target.gene));
+        if (l.target === d) l.pairs.forEach((p) => addT(p[1], p[2], l.source.gene));
       });
-      ticks.forEach((m, res) => { sel.append("rect").attr("x", lx(d, res) - 1).attr("y", -8).attr("width", 2).attr("height", 16).style("fill", pairColor(m)).append("title").text(`K${res}`); });
+      ticks.forEach((o, res) => {
+        sel.append("rect").attr("class", "tick").attr("x", lx(d, res) - 1.5).attr("y", -8).attr("width", 3).attr("height", 16).style("fill", pairColor(o.f))
+          .attr("data-res", res).attr("data-n", o.n).attr("data-who", [...o.who].slice(0, 8).join(", ") + (o.who.size > 8 ? "…" : ""));
+      });
       sel.append("text").attr("class", "seqname").attr("x", -w / 2).attr("y", -14).text(d.gene);
       sel.append("text").attr("class", "seqlbl").attr("x", -w / 2).attr("y", 20).text("1");
       sel.append("text").attr("class", "seqlbl").attr("x", w / 2).attr("y", 20).attr("text-anchor", "end").text(d.len ? d.len + " aa" : "max residue " + seqLen(d));
     }
+    // one segment per link between two nodes, one per residue pair when an end is a sequence bar
+    function linkSegs(l, cb) {
+      const S = l.source, T = l.target;
+      if (l.aug || (!S.bar && !T.bar)) return cb(S.x, S.y, T.x, T.y, null);
+      const ya = S.bar ? S.y + (T.y > S.y ? 8 : -8) : S.y, yb = T.bar ? T.y + (S.y > T.y ? 8 : -8) : T.y;
+      for (const p of l.pairs) cb(S.bar ? S.x + lx(S, p[0]) : S.x, ya, T.bar ? T.x + lx(T, p[1]) : T.x, yb, p);
+    }
+    // thousands of SVG lines made panning and dragging slow, so links are painted on a canvas: one path per colour and state
+    function drawLinks() {
+      if (!sub) return;
+      const cv = $("#sub-canvas"), b = cv.getBoundingClientRect(); if (!b.width || !b.height) return;
+      const dpr = window.devicePixelRatio || 1, W = Math.round(b.width * dpr), H = Math.round(b.height * dpr);
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = cv.getContext("2d"), t = d3.zoomTransform(sub.svg.node());
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+      ctx.setTransform(dpr * t.k, 0, 0, dpr * t.k, dpr * t.x, dpr * t.y); ctx.lineCap = "round";
+      const vx0 = -t.x / t.k, vy0 = -t.y / t.k, vx1 = (b.width - t.x) / t.k, vy1 = (b.height - t.y) / t.k;
+      const buckets = new Map();
+      for (const l of sub.links) {
+        const state = l.key === st.edge || l === sub.hover ? "s" : st.sel != null && l.source.i !== st.sel && l.target.i !== st.sel ? "f" : "n";
+        linkSegs(l, (x1, y1, x2, y2, p) => {
+          if ((x1 < vx0 && x2 < vx0) || (x1 > vx1 && x2 > vx1) || (y1 < vy0 && y2 < vy0) || (y1 > vy1 && y2 > vy1)) return;
+          const key = (l.aug ? "a" : p ? p[2] : l.mask & 3) + "|" + state;
+          let path = buckets.get(key); if (!path) buckets.set(key, (path = new Path2D()));
+          path.moveTo(x1, y1); path.lineTo(x2, y2);
+        });
+      }
+      ["f", "n", "s"].forEach((state) => buckets.forEach((path, key) => {
+        const [c, s] = key.split("|"); if (s !== state) return;
+        ctx.strokeStyle = c === "a" ? C.augLine : pairColor(+c); ctx.setLineDash(c === "a" ? [4, 3] : []);
+        ctx.globalAlpha = s === "f" ? 0.1 : s === "n" ? 0.7 : 1; ctx.lineWidth = s === "s" ? 2.6 : 1.3; ctx.stroke(path);
+      }));
+      ctx.globalAlpha = 1; ctx.setLineDash([]);
+    }
+    // the link (and residue pair) under the pointer, within 5 screen pixels
+    function linkAt(ev) {
+      if (!sub) return null;
+      const b = sub.svg.node().getBoundingClientRect(), t = d3.zoomTransform(sub.svg.node());
+      const x = (ev.clientX - b.left - t.x) / t.k, y = (ev.clientY - b.top - t.y) / t.k, tol = 5 / t.k;
+      let best = null, bd = tol * tol;
+      for (const l of sub.links) linkSegs(l, (x1, y1, x2, y2, p) => {
+        if ((x < x1 - tol && x < x2 - tol) || (x > x1 + tol && x > x2 + tol) || (y < y1 - tol && y < y2 - tol) || (y > y1 + tol && y > y2 + tol)) return;
+        const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L));
+        const ex = x1 + u * dx - x, ey = y1 + u * dy - y, dd = ex * ex + ey * ey;
+        if (dd < bd) { bd = dd; best = { l, p }; }
+      });
+      return best;
+    }
+    function subHover(ev) {
+      if (!sub) return;
+      const t = ev.target, hit = t.closest && t.closest(".node") ? null : linkAt(ev);
+      if ((hit ? hit.l : null) !== sub.hover) { sub.hover = hit ? hit.l : null; drawLinks(); }
+      sub.svg.style("cursor", hit ? "pointer" : null);
+      if (hit) {
+        const l = hit.l, p = hit.p;
+        if (p) return App.tipShow(`<b>${esc(l.source.gene)}</b> <span class="mono">K${p[0]}</span> – <b>${esc(l.target.gene)}</b> <span class="mono">K${p[1]}</span><br>${viz.CELL_LABELS[p[2]] || ""}`, ev);
+        return App.tipShow(`<b>${esc(l.source.gene)}</b> – <b>${esc(l.target.gene)}</b><br>` + (l.aug ? `augmented (${esc(App.srcText(l.mask))}), no residue pairs` : `${fmt(l.pairs.length)} residue pair${l.pairs.length === 1 ? "" : "s"} · click for the list`), ev);
+      }
+      const d = t.closest && t.closest(".node") ? d3.select(t.closest(".node")).datum() : null;
+      if (d && t.classList.contains("tick")) return App.tipShow(`<b>${esc(d.gene)}</b> <span class="mono">K${t.dataset.res}</span><br>${t.dataset.n} link${+t.dataset.n > 1 ? "s" : ""} · ${esc(t.dataset.who)}`, ev);
+      if (d && t.classList.contains("arc")) return App.tipShow(`<b>${esc(d.gene)}</b> <span class="mono">K${t.dataset.a} – K${t.dataset.b}</span> intra-protein<br>${viz.CELL_LABELS[t.dataset.f] || ""}`, ev);
+      App.tipHide();
+    }
+    // on every simulation tick only the nodes that moved are written to the DOM, then the links are repainted
     function subTick() {
       if (!sub) return;
-      sub.nodeSel.attr("transform", (d) => `translate(${d.x.toFixed(1)},${d.y.toFixed(1)})`);
-      sub.linkSel.each(function (l) {
-        const sel = d3.select(this), S = l.source, T = l.target;
-        if ((!S.bar && !T.bar) || l.aug) {
-          // one line per protein pair: centre to centre
-          sel.selectAll("line").data([l]).join("line").style("stroke", l.aug ? null : pairColor(l.mask & 3))
-            .attr("x1", S.x).attr("y1", S.y).attr("x2", T.x).attr("y2", T.y);
-        } else {
-          // one line per residue pair: lysine to lysine
-          sel.selectAll("line").data(l.pairs).join("line").style("stroke", (p) => pairColor(p[2]))
-            .attr("x1", (p) => (S.bar ? S.x + lx(S, p[0]) : S.x)).attr("y1", () => (S.bar ? S.y + (T.y > S.y ? 8 : -8) : S.y))
-            .attr("x2", (p) => (T.bar ? T.x + lx(T, p[1]) : T.x)).attr("y2", () => (T.bar ? T.y + (S.y > T.y ? 8 : -8) : T.y));
-        }
+      let moved = false;
+      sub.nodeSel.each(function (d) {
+        if (d.px === d.x && d.py === d.y && d.pbar === d.bar) return;
+        d.px = d.x; d.py = d.y; d.pbar = d.bar; moved = true;
+        this.setAttribute("transform", `translate(${d.x.toFixed(1)},${d.y.toFixed(1)})`);
       });
+      if (moved) drawLinks();
     }
     function subHighlight() {
       if (!sub) return;
       sub.nodeSel.classed("sel", (d) => d.i === st.sel).classed("center", (d) => d.i === sub.center);
-      sub.linkSel.classed("sel", (l) => l.k === st.edge).classed("faded", (l) => st.sel != null && l.source.i !== st.sel && l.target.i !== st.sel && l.k !== st.edge);
+      drawLinks();
     }
-    $("#sub-back").onclick = closeSub;
-    $("#sub-pp").onchange = () => { if (sub) openSub(sub.center); };
+
+    /* ── back / forward: one step per change of what is shown (group, protein, link, residue view and its bars) ── */
+    const hist = []; let at = -1, busy = false, navTimer = null;
+    const snap = () => ({ grp: st.grp, sel: st.sel, edge: st.edge, sub: sub ? { center: sub.center, bars: sub.nodes.filter((d) => d.bar).map((d) => d.i), pp: $("#sub-pp").checked } : null });
+    const navButtons = () => { $("#nav-back").disabled = at <= 0; $("#nav-fwd").disabled = at >= hist.length - 1; };
+    function navRecord() {
+      if (busy) return;
+      const s = snap(), k = JSON.stringify(s);
+      if (at >= 0 && hist[at].k === k) return;
+      hist.length = at + 1; hist.push({ s, k }); if (hist.length > 80) hist.shift();
+      at = hist.length - 1; navButtons();
+    }
+    // a view change may take several calls (open the residue view, then select a link): record once it has settled
+    function mark() { if (busy) return; clearTimeout(navTimer); navTimer = setTimeout(navRecord, 250); }
+    async function navGo(step) {
+      clearTimeout(navTimer); navRecord();
+      const to = at + step; if (to < 0 || to >= hist.length) return;
+      at = to; const s = hist[to].s; busy = true;
+      try {
+        if (sub) closeSub(false);
+        st.grp = s.grp;
+        if (s.sub) { $("#sub-pp").checked = s.sub.pp; await openSub(s.sub.center, s.sub.bars); }
+        else if (s.sel != null) select(s.sel, true);
+        else if (s.grp != null) selectGroup(s.grp);
+        else home();
+        if (s.edge != null && G.hasEdge(s.edge)) { const [a, b] = G.extremities(s.edge).map(Number); await showEdge(a === st.sel ? a : b, a === st.sel ? b : a); }
+      } finally { busy = false; hist[at].k = JSON.stringify(snap()); navButtons(); }
+    }
+    $("#nav-back").onclick = () => navGo(-1);
+    $("#nav-fwd").onclick = () => navGo(1);
+    $("#net-reset").onclick = () => { closeSub(false); home(); };
+
+    $("#sub-back").onclick = () => closeSub();
+    $("#sub-pp").onchange = () => { if (sub) openSub(sub.center, [...barSet]); };
     $("#sub-bars").onclick = () => setAllBars(true);
     $("#sub-nodes").onclick = () => setAllBars(false);
+    $("#net-open").onclick = () => { if (st.sel != null) openSub(st.sel); };
+    $("#z-in").onclick = () => (sub ? sub.svg.transition().duration(250).call(sub.zoom.scaleBy, 1.5) : renderer.getCamera().animatedZoom(1.5));
+    $("#z-out").onclick = () => (sub ? sub.svg.transition().duration(250).call(sub.zoom.scaleBy, 1 / 1.5) : renderer.getCamera().animatedUnzoom(1.5));
+    $("#z-fit").onclick = () => {
+      if (sub) return subFit(true);
+      if (st.sel != null) fitNodes([st.sel, ...st.neigh]); else if (st.grp != null) fitNodes(groupMembers(st.grp)); else renderer.getCamera().animatedReset({ duration: 400 });
+    };
 
     /* full screen */
-    const layout = $("#net-layout");
-    const setFull = (on) => { layout.classList.toggle("is-full", on); $("#net-fs").textContent = on ? "✕ Exit full screen" : "⛶ Full screen"; renderer.resize(); renderer.refresh(); if (sub) subFit(); };
-    $("#net-fs").onclick = () => setFull(!layout.classList.contains("is-full"));
+    const app = $("#net-app");
+    const setFull = (on) => { app.classList.toggle("is-full", on); $("#net-fs").textContent = on ? "✕ Exit full screen" : "⛶ Full screen"; renderer.resize(); renderer.refresh(); if (sub) subFit(false); };
+    $("#net-fs").onclick = () => setFull(!app.classList.contains("is-full"));
     // Esc goes up one level; on the whole network it leaves full screen
     const onKey = (e) => {
       if (e.key !== "Escape" || e.target.closest?.("input, select, textarea")) return;
-      if (sub || st.sel != null || st.grp != null) back(); else if (layout.classList.contains("is-full")) setFull(false);
+      if (sub || st.sel != null || st.grp != null) back(); else if (app.classList.contains("is-full")) setFull(false);
     };
-    $("#net-back").onclick = back;
     document.addEventListener("keydown", onKey);
+    const ro = new ResizeObserver(() => { if (sub) drawLinks(); });
+    ro.observe($("#net-graph"));
 
-    App.bindTips($("#net-side"));
+    App.bindTips(side());
     // hovering an edge shows its residue-pair count
     let lastMouse = null;
     $("#sigma").addEventListener("mousemove", (e) => { lastMouse = e; App.tipMove(e); });
@@ -878,12 +1004,12 @@
       $("#sigma").style.cursor = "pointer";
       const a = G.getEdgeAttributes(edge), [s, t] = G.extremities(edge);
       const txt = App.isOriginal(a.mask)
-        ? `residue pairs: HEK293 ${fmt(a.h)} · Jurkat ${fmt(a.j)}`
+        ? `residue pairs: HEK293 ${fmt(a.h)} · Jurkat ${fmt(a.j)} · click for the residue view`
         : `augmented (${esc(App.srcText(a.mask))}): no residue pairs`;
       App.tipShow(`<b>${esc(net.nodes[+s])} – ${esc(net.nodes[+t])}</b><br>${txt}`, lastMouse);
     });
     renderer.on("leaveEdge", () => { $("#sigma").style.cursor = ""; App.tipHide(); });
-    renderer.on("clickEdge", ({ edge }) => { const [s, t2] = G.extremities(edge); const a = +s, b = +t2; showEdge(st.sel === b ? b : a, st.sel === b ? a : b); });
+    renderer.on("clickEdge", ({ edge }) => { App.tipHide(); const [s, t] = G.extremities(edge).map(Number); openEdge(st.sel === t ? t : s, st.sel === t ? s : t); });
     renderer.on("clickNode", ({ node }) => {
       const a = G.getNodeAttributes(node);
       if (a.kind === "m") selectGroup(a.gid); else select(+node, true);
@@ -892,27 +1018,30 @@
       event.preventSigmaDefault();
       if (G.getNodeAttribute(node, "kind") === "m") return;
       const n = +node, center = st.sel != null && st.neigh.has(n) ? st.sel : n;
-      barSet.add(n); openSub(center);
+      openSub(center, [n]);
     });
     renderer.on("clickStage", back);
     renderer.on("enterNode", () => { $("#sigma").style.cursor = "pointer"; });
     renderer.on("leaveNode", () => { $("#sigma").style.cursor = ""; });
-    const reapply = () => { if (sub) openSub(sub.center); else if (st.sel != null) select(st.sel); else refresh(); };
+    const reapply = () => { if (sub) openSub(sub.center, [...barSet]); else if (st.sel != null) select(st.sel); else refresh(); };
     $("#net-glab").onchange = (e) => { st.glab = e.target.checked; renderer.refresh(); };
     $("#net-cross").onchange = (e) => { st.cross = e.target.checked; refresh(); };
     $$("#net-src input").forEach((c) => (c.onchange = () => { st.src = $$("#net-src input").reduce((s, i) => s | (i.checked ? +i.value : 0), 0); reapply(); }));
-    $("#net-rp").oninput = (e) => { st.rp = +e.target.value; $("#net-rp-v").textContent = st.rp; reapply(); };
+    $("#net-rp").onchange = (e) => { st.rp = +e.target.value; reapply(); };
     $("#net-org").onchange = (e) => { st.org = e.target.value; reapply(); };
-    $("#net-q").onkeydown = (e) => {
-      if (e.key !== "Enter") return;
-      const acc = App.resolve(e.target.value);
+    const find = (e) => {
+      const v = e.target.value.trim(); if (!v) return;
+      const acc = App.resolve(v);
       let i = acc != null ? net.nodeOfAcc.get(acc) : null;
-      if (i == null) i = net.nodes.findIndex((g) => g.toUpperCase() === e.target.value.trim().toUpperCase());
-      if (i != null && i >= 0) { if (sub) openSub(i); else select(i, true); } else e.target.setCustomValidity("Not in the network"), e.target.reportValidity(), setTimeout(() => e.target.setCustomValidity(""), 1500);
+      if (i == null) i = net.nodes.findIndex((g) => g.toUpperCase() === v.toUpperCase());
+      if (i != null && i >= 0) { if (sub) openSub(i); else select(i, true); }
+      else e.target.setCustomValidity("Not in the network"), e.target.reportValidity(), setTimeout(() => e.target.setCustomValidity(""), 1500);
     };
-    const onTheme = () => { palette(); renderer.setSetting("labelColor", { color: App.cssVar("--ink") }); refresh(); };
+    $("#net-q").onkeydown = (e) => { if (e.key === "Enter") find(e); };
+    $("#net-q").onchange = find;   // picking a name from the list
+    const onTheme = () => { palette(); renderer.setSetting("labelColor", { color: C.ink }); refresh(); };
     window.addEventListener("themechange", onTheme);
-    unmount(() => { if (sub) sub.sim.stop(); renderer.kill(); App.tipHide(); window.removeEventListener("themechange", onTheme); document.removeEventListener("keydown", onKey); });
+    unmount(() => { clearTimeout(navTimer); if (sub) sub.sim.stop(); ro.disconnect(); renderer.kill(); App.tipHide(); window.removeEventListener("themechange", onTheme); document.removeEventListener("keydown", onKey); });
     home();
     if (focusAcc) { const i = net.nodeOfAcc.get(App.resolve(focusAcc)); if (i != null) setTimeout(() => select(i, true), 50); }
   };
@@ -1302,8 +1431,24 @@
 
   /* ── about ────────────────────────────────────────────────────────────── */
   views.about = async (el) => {
+    const c = App.meta.counts;
     el.innerHTML = `
       <div class="page-head"><div class="eyebrow">About</div><h1>About this resource</h1></div>
+      <h2 class="home-h">How DUC-XL-MS complements existing interactome resources</h2>
+      <section style="margin-bottom:30px">
+        <div class="cmp-wrap"><table class="cmp">
+          <colgroup><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:18%"></colgroup>
+          <thead><tr><th></th><th>AP-MS interactome<br><span class="small"><a href="https://bioplex.hms.harvard.edu/" target="_blank" rel="noopener">BioPlex ↗</a></span></th><th>AP-MS interactome<br><span class="small"><a href="https://opencell.czbiohub.org/" target="_blank" rel="noopener">OpenCell ↗</a></span></th><th>Association database<br><span class="small"><a href="https://string-db.org/" target="_blank" rel="noopener">STRING ↗</a></span></th><th>Endosome XL-MS interactome<br><span class="small"><a href="https://endomap.hms.harvard.edu/" target="_blank" rel="noopener">EndoMAP ↗</a></span></th><th class="us">DUC-XL-MS Atlas<br><span class="small">this study</span></th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Measurement</th><td>Co-purification with an overexpressed tagged bait</td><td>Co-purification with an endogenously tagged bait</td><td>Integrated association scores</td><td>Cross-linking after endosome enrichment</td><td class="us">Cross-linking of whole-cell lysate, before fractionation</td></tr>
+            <tr><th scope="row">Direct contact</th><td><span class="no">Not resolved</span> — direct and indirect complex members</td><td><span class="no">Not resolved</span> — direct and indirect complex members</td><td><span class="no">Not resolved</span> — functional association, not necessarily physical</td><td><span class="yes">Yes</span></td><td class="us"><span class="yes">Yes</span> — the two residues lie within cross-linker reach</td></tr>
+            <tr><th scope="row">Binding site</th><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="no">No</span></td><td><span class="yes">Yes</span> — residue on both proteins</td><td class="us"><span class="yes">Yes</span> — residue on both proteins, for every link</td></tr>
+            <tr><th scope="row">Scale</th><td>Whole cell<br><span class="small muted">HEK293T, HCT116</span></td><td>Whole cell<br><span class="small muted">HEK293T</span></td><td><span class="no">Not cell-specific</span> — integrated across sources and organisms</td><td>Single organelle<br><span class="small muted">early endosomes, HEK293</span></td><td class="us">Whole cell<br>HEK293: ${fmt(c.residuePairs.HEK293)} residue pairs, ${fmt(c.interPPIs.HEK293)} PPIs<br>Jurkat: ${fmt(c.residuePairs.Jurkat)} residue pairs, ${fmt(c.interPPIs.Jurkat)} PPIs</td></tr>
+            <tr><th scope="row">Weak, transient contacts</th><td>Often lost during lysis and purification</td><td>Often lost during lysis and purification</td><td>Only where previously reported</td><td>Cytosol-facing endosomal machinery partly lost during endosome enrichment</td><td class="us">Preserved: cross-linking before any purification</td></tr>
+            <tr><th scope="row">Additional readouts</th><td><span class="no">None</span></td><td>Protein localization by live-cell imaging</td><td><span class="no">None</span></td><td>Structural models of endosomal complexes</td><td class="us">Organelle localization, membrane side of loops, contact sites, structural restraints</td></tr>
+          </tbody></table></div>
+        <p class="small muted" style="margin:10px 0 0">The approaches are complementary: they share a common core of PPIs, PPI overlap between datasets is low even for the same method, and AP-MS is more sensitive for low-abundance interactors. See <a href="#/systems">Systems</a> for the overlap and the augmented core interactome.</p>
+      </section>
       <section class="grid g2">
         <div class="card"><h2>Study</h2>
           <p><b>Site-resolved spatial and structural interactome of a human cell.</b><br>Zehong Zhang, Nanako Yokoyama, Ying Zhu, Julia Ruta, Jiale Cheng, Vini Natalia, Tolga Soykan, Volker Haucke, Fan Liu. Leibniz-Forschungsinstitut für Molekulare Pharmakologie (FMP), Berlin. Correspondence: Fan Liu.</p>

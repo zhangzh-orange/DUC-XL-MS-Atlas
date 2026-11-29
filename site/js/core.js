@@ -280,12 +280,14 @@ async function route() {
     const m = path.match(re);
     if (!m) continue;
     $$("#nav [data-sec]").forEach((el) => el.classList.toggle("active", el.dataset.sec === sec));
+    document.body.dataset.view = view;   // the home and network pages lay out the whole window
     main.innerHTML = `<div class="loading">Loading…</div>`;
     scrollTo(0, 0);
     try { await App.views[view](main, ...m.slice(1)); }
     catch (err) { console.error(err); main.innerHTML = `<div class="card"><h2>Something went wrong</h2><p class="muted">${esc(err.message)}</p></div>`; }
     return;
   }
+  document.body.dataset.view = "";
   main.innerHTML = `<div class="card"><h2>Page not found</h2><p><a href="#/">Back to home</a></p></div>`;
 }
 
