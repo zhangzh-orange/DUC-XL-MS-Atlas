@@ -428,7 +428,6 @@
   views.network = async (el, focusAcc) => {
     const [net, grp] = await Promise.all([App.network(), App.load("network_groups")]);
     const groups = grp.groups, bigGroups = groups.filter((g) => g.kind === "c").sort((a, b) => b.count - a.count);
-    const sw = (c, dash) => `<span class="sw${dash ? " dash" : ""}" style="${dash ? `border-color:${c}` : `background:${c}`}"></span>`;
     // one-screen tool: toolbar, map with a detail panel on the right
     el.innerHTML = `
       <div class="net-app" id="net-app">
@@ -438,8 +437,8 @@
           <input type="search" id="net-q" list="net-genes" placeholder="Gene or accession" autocomplete="off" aria-label="Find a protein in the network">
           <datalist id="net-genes">${net.nodes.map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist>
           <span class="net-src" id="net-src"><span class="muted">Cross-linked</span>
-            <label><input type="checkbox" value="1" checked> ${sw(viz.CELL_COLORS[1])}HEK293</label>
-            <label><input type="checkbox" value="2" checked> ${sw(viz.CELL_COLORS[2])}Jurkat</label>
+            <label><input type="checkbox" value="1" checked> HEK293</label>
+            <label><input type="checkbox" value="2" checked> Jurkat</label>
             <span class="muted" title="Edges added by triadic closure from another resource; no residue-level evidence">Augmented</span>
             ${[[4, "BioPlex"], [8, "OpenCell"], [16, "EndoMAP"]].map(([b, l]) => `<label><input type="checkbox" value="${b}"> ${l}</label>`).join("")}
           </span>
@@ -497,7 +496,7 @@
     const rgba = (hex, al) => { const h = String(hex).trim().replace("#", ""); if (h.length < 6) return hex; const v = parseInt(h.slice(0, 6), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${al})`; };
     const pairColor = (m) => viz.CELL_COLORS[m] || App.cssVar("--muted");
     let C = {};
-    const palette = () => { C = { edge: rgba(App.cssVar("--net-edge"), 0.55), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
+    const palette = () => { C = { edge: rgba(App.cssVar("--net-edge"), 0.55), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
     palette();
     const renderer = new Sigma(G, $("#sigma"), {
       // no names at the default zoom: a name appears once its node is drawn larger than the largest node at zoom 1,
@@ -546,7 +545,7 @@
         r.color = orig ? C.edge : C.aug;
         if (st.sel != null) {
           const touches = +s === st.sel || +t === st.sel;
-          if (touches) { r.color = orig ? pairColor(a.mask & 3) : aug; r.size = Math.max(a.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
+          if (touches) { r.color = orig ? C.ink2 : aug; r.size = Math.max(a.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
           else if (st.neigh.has(+s) && st.neigh.has(+t)) r.zIndex = 1;   // links among partners
           else if (a.cross && !st.cross) r.hidden = true;
           else { r.color = C.dim; r.zIndex = 0; }
@@ -592,8 +591,6 @@
         <p class="small muted">Click a protein and its subnetwork is highlighted on the map. Click an edge, or double-click a protein, for the residue view: each protein can be shown as a node or as a sequence bar with its cross-linked residues.</p>
         <h3>Compartment</h3>
         <div class="legend net-legend">${App.meta.compartments.map((c) => `<span><span class="dot" style="background:${App.orgColor(c)}"></span>${esc(App.orgLabel(c))}</span>`).join("")}<span><span class="dot" style="background:var(--aug)"></span>Unassigned</span></div>
-        <h3>Edges of a selected protein</h3>
-        <div class="legend net-legend">${[1, 2, 3].map((m) => `<span>${sw(viz.CELL_COLORS[m])}${viz.CELL_LABELS[m]}</span>`).join("")}<span>${sw(aug, true)}Augmented, no residue pairs</span></div>
         <h3>Groups by size</h3>
         <p class="small muted" style="margin:-2px 0 6px">Densely connected proteins (Louvain), named after their three most connected members. Click one to zoom to it.</p>
         <div class="grp-list">${bigGroups.map((g) => `<a href="javascript:void 0" data-g="${g.id}"><span class="g">${esc(g.label)}</span><span class="bar"><i style="width:${Math.max(3, (100 * g.count) / max)}%"></i></span><span class="n num">${fmt(g.count)}</span></a>`).join("")}

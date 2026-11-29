@@ -189,8 +189,6 @@ body[data-view=network] main { max-width: none; width: 100%; padding: 0; flex: 1
 .net-src { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .net-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .net-btns .btn:disabled { opacity: .45; cursor: default; background: var(--surface); }
-.sw { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
-.sw.dash { height: 0; border-top: 2px dashed; border-radius: 0; background: none; }
 .net-main { flex: 1; min-height: 0; display: flex; }
 .net-graph { flex: 1; min-width: 0; position: relative; overflow: hidden; background: var(--bg); }
 #sigma { position: absolute; inset: 0; }
