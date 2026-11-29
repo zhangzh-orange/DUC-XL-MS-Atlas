@@ -444,7 +444,7 @@
           </span>
           <label>Min residue pairs <select id="net-rp">${[1, 2, 3, 5, 10].map((v) => `<option value="${v}">${v}</option>`).join("")}</select></label>
           <label>Compartment <select id="net-org"><option value="">all</option>${App.meta.compartments.map((c) => `<option value="${c}">${esc(App.orgLabel(c))}</option>`).join("")}<option value="__none">unassigned only</option></select></label>
-          <label><input type="checkbox" id="net-cross"> links between groups</label>
+          <label><input type="checkbox" id="net-cross" checked> links between groups</label>
           <label><input type="checkbox" id="net-glab"> group names</label>
           <span class="net-btns"><button class="btn small" id="nav-back" title="Back one step" disabled>← Back</button><button class="btn small" id="nav-fwd" title="Forward one step" disabled>Forward →</button><button class="btn small" id="net-reset">Reset view</button><button class="btn small" id="net-fs" title="Full screen (Esc to leave)">⛶ Full screen</button></span>
         </div>
@@ -473,36 +473,37 @@
     $("#net-hint").textContent = HINT;
     const G = new graphology.Graph({ multi: false, type: "undirected" });
     const aug = App.cssVar("--aug") || "#a0a3aa";
-    let maxSize = 1;
+    // sizes in graph units (as in LinkSite), turned into pixels with pxu, the pixels per graph unit at zoom 1
     net.nodes.forEach((g, i) => {
-      const loc = App.locList(App.nodeLoc(net, i)), size = 0.8 + Math.min(4.5, Math.log2(net.adj[i].length + 1) * 0.5);
-      maxSize = Math.max(maxSize, size);
-      G.addNode(i, { kind: "p", x: net.xy[i][0], y: net.xy[i][1], label: g, grp: grp.of[i], size, color: loc[0] ? App.meta.organelleColors[loc[0]] : aug, loc });
+      const loc = App.locList(App.nodeLoc(net, i)), usize = Math.min(0.03, 0.005 + 0.0022 * Math.sqrt(net.adj[i].length));
+      G.addNode(i, { kind: "p", x: net.xy[i][0], y: net.xy[i][1], label: g, grp: grp.of[i], usize, size: 3, color: loc[0] ? App.meta.organelleColors[loc[0]] : aug, loc });
     });
     net.edges.forEach((e, k) => {
       if (G.hasEdge(e[0], e[1])) return;
       const rp = Math.max(e[3], e[4]);
-      G.addEdgeWithKey(k, e[0], e[1], { mask: e[2], rp, h: e[3], j: e[4], cross: grp.of[e[0]] !== grp.of[e[1]], size: 0.25 + Math.min(1.2, Math.log2(rp + 1) * 0.18) });
+      G.addEdgeWithKey(k, e[0], e[1], { mask: e[2], rp, h: e[3], j: e[4], cross: grp.of[e[0]] !== grp.of[e[1]], usize: 0.0015 + 0.0012 * Math.log2(Math.max(1, rp)), size: 1 });
     });
     // proteins that only have augmented edges are hidden while augmented edges are off
     G.forEachEdge((k, a, s, t) => { if (App.isOriginal(a.mask)) { G.setNodeAttribute(s, "orig", true); G.setNodeAttribute(t, "orig", true); } });
     // group names: one tiny label node per group of at least 15 proteins
     bigGroups.filter((g) => g.count >= 15).forEach((g) => G.addNode("m:" + g.id, { kind: "m", gid: g.id, x: g.x, y: g.y, label: g.label, size: 0.1 }));
 
-    const st = { src: 3, rp: 1, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: false, glab: false };
+    const st = { src: 3, rp: 1, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: true, glab: false };
     const edgeOk = (a) => (a.mask & st.src) && (!App.isOriginal(a.mask) || a.rp >= st.rp || !(a.mask & 3));
     const nodeOk = (n, a) => !st.org || (st.org === "__none" ? !a.loc.length : a.loc.includes(st.org));
     const baseOk = (k, a) => { const [s, t] = G.extremities(k); return edgeOk(a) && nodeOk(s, G.getNodeAttributes(s)) && nodeOk(t, G.getNodeAttributes(t)); };
     const rgba = (hex, al) => { const h = String(hex).trim().replace("#", ""); if (h.length < 6) return hex; const v = parseInt(h.slice(0, 6), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${al})`; };
     const pairColor = (m) => viz.CELL_COLORS[m] || App.cssVar("--muted");
     let C = {};
-    const palette = () => { C = { edge: rgba(App.cssVar("--net-edge"), 0.55), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
+    const palette = () => { C = { edge: rgba(App.cssVar("--net-edge"), 0.6), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
     palette();
+    let pxu = 300;   // pixels per graph unit at zoom 1, see measure()
     const renderer = new Sigma(G, $("#sigma"), {
-      // no names at the default zoom: a name appears once its node is drawn larger than the largest node at zoom 1,
-      // so zooming in brings in the hubs first; sigma's label grid keeps names from overlapping
-      labelRenderedSizeThreshold: maxSize + 0.5, labelDensity: 0.14, labelGridCellSize: 60, labelColor: { color: C.ink }, zIndex: true,
-      minCameraRatio: 0.01, maxCameraRatio: 1.5,
+      // no names at the default zoom: a name appears once its node is drawn larger than the largest node at zoom 1
+      // (see measure), so zooming in brings in the hubs first; sigma's label grid keeps names from overlapping.
+      // Nodes and edges grow with zoom^0.85, a little slower than the map itself.
+      labelRenderedSizeThreshold: 1e9, labelDensity: 0.14, labelGridCellSize: 60, labelColor: { color: C.ink }, zIndex: true,
+      minCameraRatio: 0.004, maxCameraRatio: 1.5, zoomToSizeRatioFunction: (r) => Math.pow(r, 0.85),
       enableEdgeEvents: true, enableEdgeClickEvents: true, enableEdgeHoverEvents: true,
       // label box of the selected protein in the theme's surface colour (sigma's default box is always white)
       hoverRenderer: (ctx, d, s) => {
@@ -530,10 +531,11 @@
           return r;
         }
         if (!nodeOk(n, a) || (!a.orig && !(st.src & 28))) { r.hidden = true; return r; }
+        r.size = Math.max(1, a.usize * pxu);
         if (st.sel != null) {
           // subnetwork highlighted; the rest of the map stays visible, dimmed
-          if (+n === st.sel) { r.highlighted = true; r.forceLabel = true; r.zIndex = 3; r.size = a.size + 3; }
-          else if (st.neigh.has(+n)) { r.zIndex = 2; r.forceLabel = st.neigh.size <= 60; r.size = Math.max(a.size, 2.5); }
+          if (+n === st.sel) { r.highlighted = true; r.forceLabel = true; r.zIndex = 3; r.size = Math.max(r.size * 1.5 + 2, 4); }
+          else if (st.neigh.has(+n)) { r.zIndex = 2; r.forceLabel = st.neigh.size <= 60; r.size = Math.max(r.size, 2.5); }
           else { r.color = C.dim; r.label = ""; r.zIndex = 0; }
         } else if (st.grp != null && a.grp !== st.grp) { r.color = C.dim; r.label = ""; r.zIndex = 0; }
         return r;
@@ -542,10 +544,10 @@
         const r = { ...a };
         if (!baseOk(k, a)) { r.hidden = true; return r; }
         const [s, t] = G.extremities(k), orig = App.isOriginal(a.mask);
-        r.color = orig ? C.edge : C.aug;
+        r.color = orig ? C.edge : C.aug; r.size = Math.max(0.4, a.usize * pxu);
         if (st.sel != null) {
           const touches = +s === st.sel || +t === st.sel;
-          if (touches) { r.color = orig ? C.ink2 : aug; r.size = Math.max(a.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
+          if (touches) { r.color = orig ? C.ink2 : aug; r.size = Math.max(r.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
           else if (st.neigh.has(+s) && st.neigh.has(+t)) r.zIndex = 1;   // links among partners
           else if (a.cross && !st.cross) r.hidden = true;
           else { r.color = C.dim; r.zIndex = 0; }
@@ -556,6 +558,17 @@
         return r;
       },
     });
+    // pixels per graph unit at zoom 1, measured on the drawn map; it sets the node and edge sizes and the label threshold
+    function measure() {
+      const dim = renderer.getDimensions(); if (!dim || dim.width < 50 || dim.height < 50) return false;
+      const p = renderer.graphToViewport({ x: 0, y: 0 }), q = renderer.graphToViewport({ x: 1, y: 0 });
+      const v = Math.hypot(q.x - p.x, q.y - p.y) * renderer.getCamera().ratio;
+      if (!(isFinite(v) && v > 20 && v < 5000)) return false;
+      pxu = v; renderer.setSetting("labelRenderedSizeThreshold", Math.ceil(0.03 * pxu * 1.08) + 1);
+      return true;
+    }
+    renderer.on("afterRender", function once() { if (measure()) { renderer.removeListener("afterRender", once); renderer.refresh(); } });
+    renderer.on("resize", () => { if (measure()) renderer.refresh(); });
     const count = () => {
       let ne = 0; const seen = new Set();
       G.forEachEdge((k, a, s, t) => { if (baseOk(k, a) && (st.cross || !a.cross)) { ne++; seen.add(s); seen.add(t); } });

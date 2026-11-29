@@ -11,6 +11,8 @@ connected proteins; the small components form one further group.
 Writes data/processed/network_layout.json: [[x, y], ...] in node order, and
 data/processed/network_groups.json: {"of": group per node, "groups": [...]}.
 `--groups-only` recomputes the groups on the existing layout (the layout takes minutes).
+`--from-linksite PATH` takes the node positions from a LinkSite page (its embedded window.__NET), matched by
+accession, then by gene name; proteins missing there are placed at the mean position of their placed partners.
 """
 import json
 import math
@@ -63,6 +65,36 @@ def groups(g, comps, nodes, xy):
     return {"of": of, "groups": out}
 
 
+def from_linksite(path, net, g):
+    """Node positions from the window.__NET model embedded in a LinkSite page."""
+    s = path.read_text(encoding="utf-8")
+    a = s.index("window.__NET=") + len("window.__NET=")
+    ref = json.loads(s[a:s.index("</script>", a)].strip().rstrip(";"))
+    by_acc = {r[0]: (r[2], r[3]) for r in ref["nodes"]}
+    by_gene = {}
+    for r in ref["nodes"]:
+        by_gene.setdefault(r[1], (r[2], r[3]))
+    pos = {}
+    for i, (acc, gene) in enumerate(zip(net["acc"], net["nodes"])):
+        p = by_acc.get(acc) or by_gene.get(gene)
+        if p:
+            pos[i] = np.array(p, dtype=float)
+    rng = np.random.default_rng(SEED)
+    missing = [i for i in range(len(net["nodes"])) if i not in pos]
+    for _ in range(3):   # partners placed in an earlier round help the next
+        for i in missing:
+            if i in pos:
+                continue
+            ps = [pos[o] for o in g.neighbors(i) if o in pos]
+            if ps:
+                pos[i] = np.mean(ps, axis=0) + rng.normal(0, 0.01, 2)
+    for k, i in enumerate(i for i in missing if i not in pos):   # nothing placed nearby: outer ring
+        ang = 2 * math.pi * k / max(1, len(missing))
+        pos[i] = np.array([1.6 * math.cos(ang), 1.6 * math.sin(ang)])
+    print(f"{len(net['nodes']) - len(missing)} proteins matched, {len(missing)} placed by their partners")
+    return [pos[i].tolist() for i in range(len(net["nodes"]))]
+
+
 def main():
     net = json.load(open(OUT / "network_edges.json"))
     n = len(net["nodes"])
@@ -74,6 +106,13 @@ def main():
     comps = sorted(nx.connected_components(g), key=lambda c: (-len(c), min(c)))
 
     main_nodes = sorted(comps[0])
+    if "--from-linksite" in sys.argv:
+        xy = from_linksite(Path(sys.argv[sys.argv.index("--from-linksite") + 1]), net, g)
+        json.dump([[round(float(x), 4), round(float(y), 4)] for x, y in xy], open(OUT / "network_layout.json", "w"), separators=(",", ":"))
+        res = groups(g, comps, net["nodes"], xy)
+        json.dump(res, open(OUT / "network_groups.json", "w"), separators=(",", ":"))
+        print(f"layout taken from the LinkSite page for {n} nodes, {len(res['groups'])} groups")
+        return
     if "--groups-only" in sys.argv:
         old = json.load(open(OUT / "network_layout.json"))
         res = groups(g, comps, net["nodes"], old)
