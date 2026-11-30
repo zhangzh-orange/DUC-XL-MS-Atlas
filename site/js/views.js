@@ -476,7 +476,7 @@
     // sizes in graph units (as in LinkSite), turned into pixels with pxu, the pixels per graph unit at zoom 1
     net.nodes.forEach((g, i) => {
       const loc = App.locList(App.nodeLoc(net, i)), usize = Math.min(0.03, 0.005 + 0.0022 * Math.sqrt(net.adj[i].length));
-      G.addNode(i, { kind: "p", x: net.xy[i][0], y: net.xy[i][1], label: g, grp: grp.of[i], usize, size: 3, color: loc[0] ? App.meta.organelleColors[loc[0]] : aug, loc });
+      G.addNode(i, { kind: "p", x: net.xy[i][0], y: net.xy[i][1], label: g, grp: grp.of[i], usize, size: 3, loc });
     });
     net.edges.forEach((e, k) => {
       if (G.hasEdge(e[0], e[1])) return;
@@ -495,7 +495,7 @@
     const rgba = (hex, al) => { const h = String(hex).trim().replace("#", ""); if (h.length < 6) return hex; const v = parseInt(h.slice(0, 6), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${al})`; };
     const pairColor = (m) => viz.CELL_COLORS[m] || App.cssVar("--muted");
     let C = {};
-    const palette = () => { C = { edge: rgba(App.cssVar("--net-edge"), 0.6), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
+    const palette = () => { C = { node: App.cssVar("--net-node"), edge: rgba(App.cssVar("--net-edge"), 0.6), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
     palette();
     let pxu = 300;   // pixels per graph unit at zoom 1, see measure()
     const renderer = new Sigma(G, $("#sigma"), {
@@ -531,7 +531,7 @@
           return r;
         }
         if (!nodeOk(n, a) || (!a.orig && !(st.src & 28))) { r.hidden = true; return r; }
-        r.size = Math.max(1, a.usize * pxu);
+        r.color = C.node; r.size = Math.max(1, a.usize * pxu);
         if (st.sel != null) {
           // subnetwork highlighted; the rest of the map stays visible, dimmed
           if (+n === st.sel) { r.highlighted = true; r.forceLabel = true; r.zIndex = 3; r.size = Math.max(r.size * 1.5 + 2, 4); }
@@ -600,10 +600,8 @@
       const max = bigGroups[0]?.count || 1, small = groups.find((g) => g.kind === "s");
       side().innerHTML = `
         <h2>Whole network</h2>
-        <p class="small muted">Every protein is a node and every PPI an edge, in one ForceAtlas2 (LinLog) layout where tightly cross-linked assemblies gather into clusters. Node size follows the number of partners; colour marks the compartment.</p>
+        <p class="small muted">Every protein is a node and every PPI an edge, laid out so that tightly cross-linked assemblies gather into clusters. Node size follows the number of partners, edge width the number of residue pairs.</p>
         <p class="small muted">Click a protein and its subnetwork is highlighted on the map. Click an edge, or double-click a protein, for the residue view: each protein can be shown as a node or as a sequence bar with its cross-linked residues.</p>
-        <h3>Compartment</h3>
-        <div class="legend net-legend">${App.meta.compartments.map((c) => `<span><span class="dot" style="background:${App.orgColor(c)}"></span>${esc(App.orgLabel(c))}</span>`).join("")}<span><span class="dot" style="background:var(--aug)"></span>Unassigned</span></div>
         <h3>Groups by size</h3>
         <p class="small muted" style="margin:-2px 0 6px">Densely connected proteins (Louvain), named after their three most connected members. Click one to zoom to it.</p>
         <div class="grp-list">${bigGroups.map((g) => `<a href="javascript:void 0" data-g="${g.id}"><span class="g">${esc(g.label)}</span><span class="bar"><i style="width:${Math.max(3, (100 * g.count) / max)}%"></i></span><span class="n num">${fmt(g.count)}</span></a>`).join("")}
@@ -742,7 +740,7 @@
       const cells = st.src & 3, nodes = [], byKey = new Map();
       const add = (i) => {
         const acc = net.acc[i], a = G.getNodeAttributes(i);
-        const d = { i, gene: net.nodes[i], acc, len: acc ? App.prot(acc)?.len : null, color: a.color, deg: net.adj[i].length, bar: barSet.has(i), maxres: 1,
+        const d = { i, gene: net.nodes[i], acc, len: acc ? App.prot(acc)?.len : null, color: C.node, deg: net.adj[i].length, bar: barSet.has(i), maxres: 1,
           x: (a.x - G.getNodeAttribute(center, "x")) * 2600 + (Math.random() - 0.5) * 20, y: -(a.y - G.getNodeAttribute(center, "y")) * 2600 + (Math.random() - 0.5) * 20 };
         d.r = i === center ? 13 : nodeR(d); nodes.push(d); byKey.set(i, d); return d;
       };
