@@ -497,7 +497,7 @@
     const rgba = (hex, al) => { const h = String(hex).trim().replace("#", ""); if (h.length < 6) return hex; const v = parseInt(h.slice(0, 6), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${al})`; };
     const pairColor = (m) => viz.CELL_COLORS[m] || App.cssVar("--muted");
     let C = {};
-    const palette = () => { C = { node: App.cssVar("--net-node"), edge: rgba(App.cssVar("--net-edge"), 0.6), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
+    const palette = () => { C = { node: App.cssVar("--net-node"), cell: [1, 2, 3].reduce((o, m) => ((o[m] = rgba(pairColor(m), 0.45)), o), {}), edge: rgba(App.cssVar("--net-edge"), 0.6), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
     palette();
     let pxu = 300;   // pixels per graph unit at zoom 1, see measure()
     const renderer = new Sigma(G, $("#sigma"), {
@@ -546,7 +546,8 @@
         const r = { ...a };
         if (!baseOk(k, a)) { r.hidden = true; return r; }
         const [s, t] = G.extremities(k), orig = App.isOriginal(a.mask);
-        r.color = orig ? C.edge : C.aug; r.size = Math.max(0.4, a.usize * pxu);
+        // as in LinkSite: every edge in its cell-line colour, translucent; the edges of a selected protein opaque
+        r.color = orig ? C.cell[a.mask & 3] || C.edge : C.aug; r.size = Math.max(0.4, a.usize * pxu);
         if (st.sel != null) {
           const touches = +s === st.sel || +t === st.sel;
           if (touches) { r.color = orig ? pairColor(a.mask & 3) : aug; r.size = Math.max(r.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }

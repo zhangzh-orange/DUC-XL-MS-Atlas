@@ -12,7 +12,7 @@
   --edge: rgba(80, 84, 92, 0.28);
   /* WebGL network edges need an opaque colour: semi-transparent colours are
      composited as premultiplied alpha on some GPUs and wash out to white */
-  --net-edge: #8d929a; --net-node: #4477aa;
+  --net-edge: #8d929a; --net-node: #3a3d44;
   --ok: #2f7d4f;
   --bad: #b23a3a;
   --sat: #4477aa;
@@ -29,7 +29,7 @@
   :root:not([data-theme="light"]) {
     --bg: #121316; --surface: #1a1c20; --surface-2: #22252a; --border: #2e3137;
     --ink: #ecedef; --ink-2: #b8bbc2; --muted: #8a8e97; --accent: #7fb0dd; --accent-ink: #0f1114;
-    --grid: #2a2d33; --edge: rgba(200, 204, 212, 0.22); --net-edge: #45484e; --net-node: #77aadd; --ok: #6cc28f; --bad: #f08080;
+    --grid: #2a2d33; --edge: rgba(200, 204, 212, 0.22); --net-edge: #45484e; --net-node: #d4d6db; --ok: #6cc28f; --bad: #f08080;
     --sat: #77aadd; --viol: #ee8899; --aug: #6c7079; --shadow: none; color-scheme: dark;
     --new-bg: #3b2f0b; --new-ink: #f5d06a; --new-bd: #b98a12;
     --ex-bg: #12302a; --ex-ink: #82d6c4; --ex-bd: #44aa99;
@@ -38,7 +38,7 @@
 :root[data-theme="dark"] {
   --bg: #121316; --surface: #1a1c20; --surface-2: #22252a; --border: #2e3137;
   --ink: #ecedef; --ink-2: #b8bbc2; --muted: #8a8e97; --accent: #7fb0dd; --accent-ink: #0f1114;
-  --grid: #2a2d33; --edge: rgba(200, 204, 212, 0.22); --net-edge: #45484e; --net-node: #77aadd; --ok: #6cc28f; --bad: #f08080;
+  --grid: #2a2d33; --edge: rgba(200, 204, 212, 0.22); --net-edge: #45484e; --net-node: #d4d6db; --ok: #6cc28f; --bad: #f08080;
   --sat: #77aadd; --viol: #ee8899; --aug: #6c7079; --shadow: none; color-scheme: dark;
     --new-bg: #3b2f0b; --new-ink: #f5d06a; --new-bd: #b98a12;
     --ex-bg: #12302a; --ex-ink: #82d6c4; --ex-bd: #44aa99;
