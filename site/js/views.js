@@ -438,9 +438,9 @@
           <input type="search" id="net-q" list="net-genes" placeholder="Gene or accession" autocomplete="off" aria-label="Find a protein in the network">
           <datalist id="net-genes">${net.nodes.map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist>
           <span class="net-src" id="net-src"><span class="muted">Cross-linked</span>
-            <label><input type="checkbox" value="1" checked> ${sw(viz.CELL_COLORS[1])}HEK293</label>
-            <label><input type="checkbox" value="2" checked> ${sw(viz.CELL_COLORS[2])}Jurkat</label>
-            <span class="muted" title="Edge colour when both cell lines have the PPI">${sw(viz.CELL_COLORS[3])}both</span>
+            <label><input type="checkbox" value="1" checked> ${sw("var(--ls-d1)")}HEK293</label>
+            <label><input type="checkbox" value="2" checked> ${sw("var(--ls-d2)")}Jurkat</label>
+            <span class="muted" title="Edge colour when both cell lines have the PPI">${sw("var(--ls-both)")}both</span>
             <span class="muted" title="Edges added by triadic closure from another resource; no residue-level evidence">Augmented</span>
             ${[[4, "BioPlex"], [8, "OpenCell"], [16, "EndoMAP"]].map(([b, l]) => `<label><input type="checkbox" value="${b}"> ${l}</label>`).join("")}
           </span>
@@ -486,7 +486,9 @@
       G.addEdgeWithKey(k, e[0], e[1], { mask: e[2], rp, h: e[3], j: e[4], cross: grp.of[e[0]] !== grp.of[e[1]], usize: 0.0015 + 0.0012 * Math.log2(Math.max(1, rp)), size: 1 });
     });
     // proteins that only have augmented edges are hidden while augmented edges are off
-    G.forEachEdge((k, a, s, t) => { if (App.isOriginal(a.mask)) { G.setNodeAttribute(s, "orig", true); G.setNodeAttribute(t, "orig", true); } });
+    G.forEachNode((n) => G.setNodeAttribute(n, "flag", 0));
+    G.forEachEdge((k, a, s, t) => { if (App.isOriginal(a.mask)) { G.setNodeAttribute(s, "orig", true); G.setNodeAttribute(t, "orig", true); } [s, t].forEach((n) => G.setNodeAttribute(n, "flag", G.getNodeAttribute(n, "flag") | (a.mask & 3))); });
+    // node colour as in LinkSite: the cell lines it was cross-linked in (HEK293, Jurkat or both)
     // group names: one tiny label node per group of at least 15 proteins
     bigGroups.filter((g) => g.count >= 15).forEach((g) => G.addNode("m:" + g.id, { kind: "m", gid: g.id, x: g.x, y: g.y, label: g.label, size: 0.1 }));
 
@@ -495,9 +497,10 @@
     const nodeOk = (n, a) => !st.org || (st.org === "__none" ? !a.loc.length : a.loc.includes(st.org));
     const baseOk = (k, a) => { const [s, t] = G.extremities(k); return edgeOk(a) && nodeOk(s, G.getNodeAttributes(s)) && nodeOk(t, G.getNodeAttributes(t)); };
     const rgba = (hex, al) => { const h = String(hex).trim().replace("#", ""); if (h.length < 6) return hex; const v = parseInt(h.slice(0, 6), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${al})`; };
-    const pairColor = (m) => viz.CELL_COLORS[m] || App.cssVar("--muted");
+    // the LinkSite colours: HEK293 only, Jurkat only, both; dim for the rest of the map around a selection
+    const pairColor = (m) => App.cssVar(["--ls-dim", "--ls-d1", "--ls-d2", "--ls-both"][m] || "--ls-dim");
     let C = {};
-    const palette = () => { C = { node: App.cssVar("--net-node"), cell: [1, 2, 3].reduce((o, m) => ((o[m] = rgba(pairColor(m), 0.45)), o), {}), edge: rgba(App.cssVar("--net-edge"), 0.6), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
+    const palette = () => { C = { cell: [0, 1, 2, 3].map(pairColor), cellA: [0, 1, 2, 3].map((m) => rgba(pairColor(m), 0.32)), lsdim: pairColor(0), dimSub: rgba(pairColor(0), 0.5), dimFar: rgba(pairColor(0), 0.22), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
     palette();
     let pxu = 300;   // pixels per graph unit at zoom 1, see measure()
     const renderer = new Sigma(G, $("#sigma"), {
@@ -533,13 +536,13 @@
           return r;
         }
         if (!nodeOk(n, a) || (!a.orig && !(st.src & 28))) { r.hidden = true; return r; }
-        r.color = C.node; r.size = Math.max(1, a.usize * pxu);
+        r.color = C.cell[a.flag]; r.size = Math.max(1, a.usize * pxu);
         if (st.sel != null) {
           // subnetwork highlighted; the rest of the map stays visible, dimmed
           if (+n === st.sel) { r.highlighted = true; r.forceLabel = true; r.zIndex = 3; r.size = Math.max(r.size * 1.5 + 2, 4); }
           else if (st.neigh.has(+n)) { r.zIndex = 2; r.forceLabel = st.neigh.size <= 60; r.size = Math.max(r.size, 2.5); }
-          else { r.color = C.dim; r.label = ""; r.zIndex = 0; }
-        } else if (st.grp != null && a.grp !== st.grp) { r.color = C.dim; r.label = ""; r.zIndex = 0; }
+          else { r.color = C.lsdim; r.label = ""; r.zIndex = 0; }
+        } else if (st.grp != null && a.grp !== st.grp) { r.color = C.lsdim; r.label = ""; r.zIndex = 0; }
         return r;
       },
       edgeReducer: (k, a) => {
@@ -547,17 +550,17 @@
         if (!baseOk(k, a)) { r.hidden = true; return r; }
         const [s, t] = G.extremities(k), orig = App.isOriginal(a.mask);
         // as in LinkSite: every edge in its cell-line colour, translucent; the edges of a selected protein opaque
-        r.color = orig ? C.cell[a.mask & 3] || C.edge : C.aug; r.size = Math.max(0.4, a.usize * pxu);
+        r.color = orig ? C.cellA[a.mask & 3] : C.aug; r.size = Math.max(0.4, a.usize * pxu);
         if (st.sel != null) {
           const touches = +s === st.sel || +t === st.sel;
-          if (touches) { r.color = orig ? pairColor(a.mask & 3) : aug; r.size = Math.max(r.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
-          else if (st.neigh.has(+s) && st.neigh.has(+t)) r.zIndex = 1;   // links among partners
+          if (touches) { r.color = orig ? C.cell[a.mask & 3] : aug; r.size = Math.max(r.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
+          else if (st.neigh.has(+s) && st.neigh.has(+t)) { r.color = C.dimSub; r.zIndex = 0; r.size = Math.max(r.size, 0.6); }   // links among partners
           else if (a.cross && !st.cross) r.hidden = true;
-          else { r.color = C.dim; r.zIndex = 0; }
+          else { r.color = C.dimFar; r.zIndex = 0; }
           return r;
         }
         if (a.cross && !st.cross) { r.hidden = true; return r; }
-        if (st.grp != null && G.getNodeAttribute(s, "grp") !== st.grp && G.getNodeAttribute(t, "grp") !== st.grp) { r.color = C.dim; r.zIndex = 0; }
+        if (st.grp != null && G.getNodeAttribute(s, "grp") !== st.grp && G.getNodeAttribute(t, "grp") !== st.grp) { r.color = C.lsdim; r.zIndex = 0; }
         return r;
       },
     });
@@ -743,7 +746,7 @@
       const cells = st.src & 3, nodes = [], byKey = new Map();
       const add = (i) => {
         const acc = net.acc[i], a = G.getNodeAttributes(i);
-        const d = { i, gene: net.nodes[i], acc, len: acc ? App.prot(acc)?.len : null, color: C.node, deg: net.adj[i].length, bar: barSet.has(i), maxres: 1,
+        const d = { i, gene: net.nodes[i], acc, len: acc ? App.prot(acc)?.len : null, color: C.cell[a.flag], deg: net.adj[i].length, bar: barSet.has(i), maxres: 1,
           x: (a.x - G.getNodeAttribute(center, "x")) * 2600 + (Math.random() - 0.5) * 20, y: -(a.y - G.getNodeAttribute(center, "y")) * 2600 + (Math.random() - 0.5) * 20 };
         d.r = i === center ? 13 : nodeR(d); nodes.push(d); byKey.set(i, d); return d;
       };
