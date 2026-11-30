@@ -428,6 +428,7 @@
   views.network = async (el, focusAcc) => {
     const [net, grp] = await Promise.all([App.network(), App.load("network_groups")]);
     const groups = grp.groups, bigGroups = groups.filter((g) => g.kind === "c").sort((a, b) => b.count - a.count);
+    const sw = (c) => `<span class="sw" style="background:${c}"></span>`;
     // one-screen tool: toolbar, map with a detail panel on the right
     el.innerHTML = `
       <div class="net-app" id="net-app">
@@ -437,8 +438,9 @@
           <input type="search" id="net-q" list="net-genes" placeholder="Gene or accession" autocomplete="off" aria-label="Find a protein in the network">
           <datalist id="net-genes">${net.nodes.map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist>
           <span class="net-src" id="net-src"><span class="muted">Cross-linked</span>
-            <label><input type="checkbox" value="1" checked> HEK293</label>
-            <label><input type="checkbox" value="2" checked> Jurkat</label>
+            <label><input type="checkbox" value="1" checked> ${sw(viz.CELL_COLORS[1])}HEK293</label>
+            <label><input type="checkbox" value="2" checked> ${sw(viz.CELL_COLORS[2])}Jurkat</label>
+            <span class="muted" title="Edge colour when both cell lines have the PPI">${sw(viz.CELL_COLORS[3])}both</span>
             <span class="muted" title="Edges added by triadic closure from another resource; no residue-level evidence">Augmented</span>
             ${[[4, "BioPlex"], [8, "OpenCell"], [16, "EndoMAP"]].map(([b, l]) => `<label><input type="checkbox" value="${b}"> ${l}</label>`).join("")}
           </span>
@@ -547,7 +549,7 @@
         r.color = orig ? C.edge : C.aug; r.size = Math.max(0.4, a.usize * pxu);
         if (st.sel != null) {
           const touches = +s === st.sel || +t === st.sel;
-          if (touches) { r.color = orig ? C.ink2 : aug; r.size = Math.max(r.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
+          if (touches) { r.color = orig ? pairColor(a.mask & 3) : aug; r.size = Math.max(r.size * 1.8 + 0.5, 1.2) * (k === st.edge ? 1.8 : 1); r.zIndex = 3; }
           else if (st.neigh.has(+s) && st.neigh.has(+t)) r.zIndex = 1;   // links among partners
           else if (a.cross && !st.cross) r.hidden = true;
           else { r.color = C.dim; r.zIndex = 0; }

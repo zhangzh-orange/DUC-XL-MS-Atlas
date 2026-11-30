@@ -187,6 +187,7 @@ body[data-view=network] main { max-width: none; width: 100%; padding: 0; flex: 1
 .net-toolbar select { padding: 4px 6px; border-radius: 6px; }
 .net-stats { color: var(--muted); font-size: 12.5px; } .net-stats b { color: var(--ink); font-weight: 600; }
 .net-src { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.sw { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .net-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .net-btns .btn:disabled { opacity: .45; cursor: default; background: var(--surface); }
 .net-main { flex: 1; min-height: 0; display: flex; }
