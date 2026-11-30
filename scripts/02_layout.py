@@ -12,7 +12,7 @@ Writes data/processed/network_layout.json: [[x, y], ...] in node order, and
 data/processed/network_groups.json: {"of": group per node, "groups": [...]}.
 `--groups-only` recomputes the groups on the existing layout (the layout takes minutes).
 `--from-linksite PATH` takes the node positions from a LinkSite page (its embedded window.__NET), matched by
-accession, then by gene name; proteins missing there are placed at the mean position of their placed partners.
+accession, then by gene name; proteins missing or hidden there are placed at the mean position of their placed partners.
 """
 import json
 import math
@@ -70,9 +70,11 @@ def from_linksite(path, net, g):
     s = path.read_text(encoding="utf-8")
     a = s.index("window.__NET=") + len("window.__NET=")
     ref = json.loads(s[a:s.index("</script>", a)].strip().rstrip(";"))
-    by_acc = {r[0]: (r[2], r[3]) for r in ref["nodes"]}
+    # proteins without a PPI there (degree 0) are hidden in LinkSite and parked off the map: placed by their partners instead
+    shown = [r for r in ref["nodes"] if r[4] > 0]
+    by_acc = {r[0]: (r[2], r[3]) for r in shown}
     by_gene = {}
-    for r in ref["nodes"]:
+    for r in shown:
         by_gene.setdefault(r[1], (r[2], r[3]))
     pos = {}
     for i, (acc, gene) in enumerate(zip(net["acc"], net["nodes"])):
@@ -91,7 +93,7 @@ def from_linksite(path, net, g):
     for k, i in enumerate(i for i in missing if i not in pos):   # nothing placed nearby: outer ring
         ang = 2 * math.pi * k / max(1, len(missing))
         pos[i] = np.array([1.6 * math.cos(ang), 1.6 * math.sin(ang)])
-    print(f"{len(net['nodes']) - len(missing)} proteins matched, {len(missing)} placed by their partners")
+    print(f"{len(net['nodes']) - len(missing)} proteins matched, {len(missing)} placed by their partners or on the outer ring")
     return [pos[i].tolist() for i in range(len(net["nodes"]))]
 
 
