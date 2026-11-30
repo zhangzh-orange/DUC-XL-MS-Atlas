@@ -500,7 +500,15 @@
     // the LinkSite colours: HEK293 only, Jurkat only, both; dim for the rest of the map around a selection
     const pairColor = (m) => App.cssVar(["--ls-dim", "--ls-d1", "--ls-d2", "--ls-both"][m] || "--ls-dim");
     let C = {};
-    const palette = () => { C = { cell: [0, 1, 2, 3].map(pairColor), cellA: [0, 1, 2, 3].map((m) => rgba(pairColor(m), 0.32)), lsdim: pairColor(0), dimSub: rgba(pairColor(0), 0.5), dimFar: rgba(pairColor(0), 0.22), aug: rgba(aug, 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
+    // In dark mode translucent edges add up towards white where many overlap (sigma's WebGL blending), so there each
+    // colour is mixed with the map background beforehand into an opaque colour; light mode keeps LinkSite's translucent edges.
+    const rgb = (hex) => { const v = parseInt(String(hex).trim().replace("#", "").slice(0, 6), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+    const mixBg = (hex, al) => {
+      const bg = rgb(App.cssVar("--net-bg")), c = rgb(hex);
+      if (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2] > 128) return rgba(hex, al);
+      return `rgb(${c.map((x, i) => Math.round(bg[i] + (x - bg[i]) * al)).join(",")})`;
+    };
+    const palette = () => { C = { cell: [0, 1, 2, 3].map(pairColor), cellA: [0, 1, 2, 3].map((m) => mixBg(pairColor(m), 0.32)), lsdim: pairColor(0), dimSub: mixBg(pairColor(0), 0.5), dimFar: mixBg(pairColor(0), 0.22), aug: mixBg(App.cssVar("--aug"), 0.35), augLine: App.cssVar("--aug"), ink2: App.cssVar("--ink-2"), dim: App.cssVar("--grid"), bg: App.cssVar("--surface"), ink: App.cssVar("--ink") }; };
     palette();
     let pxu = 300;   // pixels per graph unit at zoom 1, see measure()
     const renderer = new Sigma(G, $("#sigma"), {
