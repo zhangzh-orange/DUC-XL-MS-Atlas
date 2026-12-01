@@ -407,65 +407,6 @@
     return list.length;
   };
 
-  /* ── interaction neighbourhood with the protein as a sequence bar ────── */
-  // as in the network's residue view: the protein is a bar, each residue pair a line from its lysine to the partner
-  V.egoBar = function (host, center, partners, det, max = 70) {
-    const LS = { 1: "var(--ls-d1)", 2: "var(--ls-d2)", 3: "var(--ls-both)" };
-    const L = center.len || 1;
-    const byP = new Map();
-    for (const x of det?.xl || []) {
-      if (x[0] === center.acc) continue;
-      if (!byP.has(x[0])) byP.set(x[0], []);
-      byP.get(x[0]).push(x);
-    }
-    const list = [...partners].sort((a, b) => (b.rp - a.rp) || a.gene.localeCompare(b.gene)).slice(0, max)
-      .map((p) => { const v = byP.get(p.acc) || []; return { ...p, v, mid: v.length ? v.reduce((t, x) => t + x[1], 0) / v.length : L / 2 }; });
-    if (!list.length) { host.innerHTML = `<p class="muted small">No partners for ${esc(center.gene)}.</p>`; return 0; }
-    // partners along an ellipse, ordered by where they bind: alternately above and below the bar, left to right
-    const W = 820, H = 600, cx = W / 2, cy = H / 2, rx = 345, ry = 235, bx0 = cx - 200, bx1 = cx + 200, bh = 16;
-    const X = (r) => bx0 + ((r - 0.5) / L) * (bx1 - bx0);
-    const sorted = [...list].sort((a, b) => a.mid - b.mid), top = sorted.filter((_, k) => k % 2 === 0), bot = sorted.filter((_, k) => k % 2 === 1);
-    top.forEach((p, i) => { p.t = Math.PI + ((i + 0.5) / top.length) * Math.PI; });
-    bot.forEach((p, i) => { p.t = Math.PI - ((i + 0.5) / bot.length) * Math.PI; });
-    const maxRp = Math.max(1, ...list.map((p) => p.rp)), fs = list.length <= 24 ? 13 : 10.5;
-    let lines = "", nodes = "", ticksS = "";
-    const own = new Map();   // lysine on the centre protein -> [mask, partner names]
-    list.forEach((p, k) => {
-      p.x = cx + rx * Math.cos(p.t); p.y = cy + ry * Math.sin(p.t);
-      const yb = p.y < cy ? cy - bh / 2 : cy + bh / 2;
-      if (p.v.length) {
-        for (const x of p.v) {
-          const tip = `${esc(center.gene)} <b>K${x[1]}</b> ↔ ${esc(p.gene)} <b>K${x[2]}</b><br>${V.CELL_LABELS[x[3]]}`;
-          lines += `<line class="lk" data-p="${k}" x1="${X(x[1]).toFixed(1)}" y1="${yb}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${LS[x[3]] || "var(--aug)"}" stroke-opacity=".5" stroke-width="1" data-tip="${tip}"/>`;
-          const o = own.get(x[1]) || [0, new Set()]; o[0] |= x[3]; o[1].add(p.gene); own.set(x[1], o);
-        }
-      } else lines += `<line class="lk" data-p="${k}" x1="${cx}" y1="${yb}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="var(--aug)" stroke-opacity=".8" stroke-width="1" stroke-dasharray="3 3"/>`;
-      const orig = App.isOriginal(p.mask), fill = orig ? LS[p.mask & 3] || "var(--aug)" : "var(--aug)";
-      const tipTxt = `<b>${esc(p.gene)}</b> ${App.srcBadges(p.mask)}<br>${p.v.length ? `${p.v.length} residue pair(s), around residue ${Math.round(p.mid)} of ${esc(center.gene)}` : `augmented${p.common ? " via " + esc(p.common) : ""}`}`;
-      const c = Math.cos(p.t), s2 = Math.sin(p.t), anchor = c > 0.25 ? "start" : c < -0.25 ? "end" : "middle";
-      const lx = p.x + 12 * c, ly = p.y + 12 * s2 + (Math.abs(c) <= 0.25 ? (s2 < 0 ? -2 : 10) : 4);
-      const href = p.acc && App.idx.byAcc.has(p.acc) ? `#/protein/${esc(p.acc)}` : null;
-      nodes += `<g class="pn" data-p="${k}" ${href ? `onclick="location.hash='${href}'"` : ""} data-tip="${esc(tipTxt)}">
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(4 + 4 * Math.sqrt(p.rp / maxRp)).toFixed(1)}" fill="${fill}" stroke="var(--surface)" stroke-width="1.5"/>
-        <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="${fs}" text-anchor="${anchor}" style="fill:var(--ink)">${esc(p.gene)}</text></g>`;
-    });
-    own.forEach(([m, g], r) => {
-      ticksS += `<rect x="${(X(r) - 1).toFixed(1)}" y="${cy - bh / 2}" width="2" height="${bh}" fill="${LS[m] || "var(--ink-2)"}" data-tip="${esc(center.gene)} <b>K${r}</b>: ${esc([...g].join(", "))}"/>`;
-    });
-    const bar = `<rect x="${bx0}" y="${cy - bh / 2}" width="${bx1 - bx0}" height="${bh}" rx="3" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.2"/>${ticksS}
-      <text x="${bx0 - 6}" y="${cy + 4}" font-size="10" text-anchor="end" style="fill:var(--muted)">1</text>
-      <text x="${bx1 + 6}" y="${cy + 4}" font-size="10" style="fill:var(--muted)">${L}</text>
-      <text x="${cx}" y="${cy + 4.5}" font-size="12.5" font-weight="700" text-anchor="middle" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px;pointer-events:none">${esc(center.gene)}</text>`;
-    host.innerHTML = `<div class="egob">${svg(W, H, lines + bar + nodes)}</div>`;
-    // hovering a partner brings out its lines
-    const box = host.querySelector(".egob");
-    box.querySelectorAll(".pn").forEach((g) => {
-      g.addEventListener("mouseenter", () => { box.classList.add("hov"); box.querySelectorAll(`.lk[data-p="${g.dataset.p}"]`).forEach((l) => l.classList.add("on")); });
-      g.addEventListener("mouseleave", () => { box.classList.remove("hov"); box.querySelectorAll(".lk.on").forEach((l) => l.classList.remove("on")); });
-    });
-    return list.length;
-  };
-
   /* ── horizontal bar list (HTML) ──────────────────────────────────────── */
   V.bars = function (host, items, opts = {}) {
     const max = Math.max(1, ...items.map((d) => d.value));

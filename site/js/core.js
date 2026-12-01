@@ -305,6 +305,11 @@ function initTheme() {
     document.documentElement.dataset.theme = next; store.lset("ducxl-theme-v2", next);
     window.dispatchEvent(new Event("themechange"));
   });
+  // a framed page (the residue view on a protein page) follows a theme change made around it
+  window.addEventListener("storage", (e) => {
+    if (e.key !== "ducxl-theme-v2" || !e.newValue) return;
+    document.documentElement.dataset.theme = e.newValue; window.dispatchEvent(new Event("themechange"));
+  });
 }
 App.cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 

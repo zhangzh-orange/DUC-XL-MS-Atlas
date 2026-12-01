@@ -201,14 +201,13 @@
 
       <div class="tab-pane" data-pane="int" hidden>
         <section class="card" style="margin-bottom:16px">
-          <h2><span>Interaction neighbourhood <span class="small muted" id="ego-top"></span></span>
+          <h2><span>Links among partners</span>
             <span class="toggles"><label><input type="checkbox" id="ego-aug"${nAug ? "" : " disabled"}> augmented partners (${fmt(nAug)})</label></span></h2>
           ${App.howto([
-            `${esc(p.gene)} is the bar in the centre, its sequence from residue 1 (left) to ${p.len ? fmt(p.len) : "its end"} (right); ticks on the bar are its cross-linked lysines.`,
-            `Each surrounding node is a partner; every residue pair is a line from its lysine on ${esc(p.gene)} to the partner, so partners that bind the same region sit close together.`,
-            `Colour gives the cell line, as in the network; augmented partners without residue pairs (dashed) are shown once switched on above. Hover a line or a node for details, click a node for its page.`])}
-          <div id="ego" style="max-width:820px;margin:0 auto"></div>
-          <div class="legend"><span><span class="sw" style="background:var(--ls-d1)"></span>HEK293 only</span><span><span class="sw" style="background:var(--ls-d2)"></span>Jurkat only</span><span><span class="sw" style="background:var(--ls-both)"></span>both cell lines</span><span><span class="sw" style="background:none;border-top:2px dashed var(--aug);height:0"></span>augmented, no residue pairs</span></div>
+            `The same residue view as in the network: ${esc(p.gene)} is a sequence bar, its partners are nodes, and every residue pair is a line between the two cross-linked lysines; arcs above a bar are intra-protein cross-links.`,
+            `Double-click a protein to switch it between node and sequence bar; "All as bars" shows every partner as a bar. Drag a protein to move it.`,
+            `Colour gives the cell line (blue HEK293, orange Jurkat, purple both). Grey lines among partners are links between them; "intra-links" shows or hides the arcs. Scroll or use + / − to zoom, drag the background to pan, ⌂ fits the view.`])}
+          ${ni != null ? `<iframe id="ego" class="ego-frame" title="Residue view of ${esc(p.gene)} and its partners" loading="lazy"></iframe>` : `<p class="muted small">${esc(p.gene)} is not in the network.</p>`}
         </section>
         <section class="card" style="margin-bottom:16px">
           <h2>Interactors ${App.info(`Cross-linked in: the cell line(s) with at least one residue pair between the two proteins (DUC-XL-MS). Augmented from: not a cited interaction. It is reported by that database and added by our triadic-closure rule because both proteins share at least one DUC-XL-MS neighbour (listed in the last column).`)}</h2>
@@ -292,27 +291,8 @@
           { key: "rpJ", label: "Residue pairs Jurkat", num: true },
           { key: "common", label: "Shared neighbours (augmented)", render: (r) => esc(r.common || "") },
         ], { sort: 4, name: `${p.gene}_interactors`, placeholder: "Filter partners…" });
-        // residue pairs per network edge: they include the pairs of proteins that share a sequence (UBB / UBC / RPS27A,
-        // HSPA1A / HSPA1B, ...), which the per-protein list keeps under the other accession; per-protein pairs fill the rest
-        let egoXl = null;
-        const drawEgo = async () => {
-          if (!egoXl) {
-            egoXl = [];
-            if (ni != null) {
-              const pd = await App.load("network_pairs");
-              for (const k of net.adj[ni]) {
-                const e = net.edges[k], fwd = e[0] === ni, o = fwd ? e[1] : e[0];
-                for (const x of pd.inter[k] || []) egoXl.push([net.acc[o], fwd ? x[0] : x[1], fwd ? x[1] : x[0], x[2]]);
-              }
-            }
-            const seen = new Set(egoXl.map((x) => x[0]));
-            for (const x of det?.xl || []) if (x[0] !== acc && !seen.has(x[0])) egoXl.push(x);
-          }
-          // augmented partners only when switched on
-          const list = $("#ego-aug").checked ? rows : rows.filter((r) => App.isOriginal(r.mask));
-          $("#ego-top").textContent = list.length > 70 ? "top 70 by residue pairs" : "";
-          viz.egoBar($("#ego"), { acc, gene: p.gene, len: p.len || det?.seq?.length }, list, { xl: egoXl }, 70);
-        };
+        // the network's residue view of this protein, framed; switching augmented partners reloads it
+        const drawEgo = () => { const f = $("#ego"); if (f) f.src = `${location.pathname}#/network/${acc}?residue&embed${$("#ego-aug").checked ? "&aug" : ""}`; };
         $("#ego-aug").onchange = drawEgo;
         drawEgo();
       },
@@ -426,7 +406,12 @@
   // on the map (the rest dimmed); an edge or a double-click opens the residue view (d3), where every protein
   // can be a node or a sequence bar. "← back", Esc or the background goes up one level; Back / Forward step
   // through the views opened.
-  views.network = async (el, focusAcc) => {
+  views.network = async (el, arg) => {
+    // #/network/ACC?residue&embed&aug: open the residue view of ACC; embed shows only that view (the protein page
+    // frames it); aug also shows the augmented edges
+    const [focusAcc, query] = (arg || "").split("?"), flags = new Set((query || "").split("&"));
+    const embed = flags.has("embed");
+    document.body.classList.toggle("embed", embed);
     const [net, grp] = await Promise.all([App.network(), App.load("network_groups")]);
     const groups = grp.groups, bigGroups = groups.filter((g) => g.kind === "c").sort((a, b) => b.count - a.count);
     const sw = (c) => `<span class="sw" style="background:${c}"></span>`;
@@ -460,6 +445,7 @@
             <div class="net-float" id="net-subbar" hidden>
               <button class="btn small" id="sub-back">← Full map</button><span class="muted" id="sub-info"></span>
               <label><input type="checkbox" id="sub-pp" checked> links among partners</label>
+              <label><input type="checkbox" id="sub-intra" checked> intra-links</label>
               <button class="btn small" id="sub-bars">All as bars</button><button class="btn small" id="sub-nodes">All as nodes</button>
               <label title="On: the other proteins make room while you drag one. Off: only the dragged protein moves."><input type="checkbox" id="sub-live" checked> live layout</label>
               <span class="muted">double-click a protein to switch between node and sequence bar</span>
@@ -493,7 +479,7 @@
     // group names: one tiny label node per group of at least 15 proteins
     bigGroups.filter((g) => g.count >= 15).forEach((g) => G.addNode("m:" + g.id, { kind: "m", gid: g.id, x: g.x, y: g.y, label: g.label, size: 0.1 }));
 
-    const st = { src: 3, rp: 1, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: true, glab: false };
+    const st = { src: flags.has("aug") ? 31 : 3, rp: 1, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: true, glab: false };
     const edgeOk = (a) => (a.mask & st.src) && (!App.isOriginal(a.mask) || a.rp >= st.rp || !(a.mask & 3));
     const nodeOk = (n, a) => !st.org || (st.org === "__none" ? !a.loc.length : a.loc.includes(st.org));
     const baseOk = (k, a) => { const [s, t] = G.extremities(k); return edgeOk(a) && nodeOk(s, G.getNodeAttributes(s)) && nodeOk(t, G.getNodeAttributes(t)); };
@@ -606,7 +592,7 @@
 
     // "back" goes up one level: residue view → subnetwork → group → whole network
     function back() {
-      if (sub) return closeSub();
+      if (sub) return embed ? undefined : closeSub();
       if (st.sel != null && st.grp != null) return selectGroup(st.grp);
       if (st.sel != null || st.grp != null) return home();
     }
@@ -862,7 +848,7 @@
       }
       const w = d.w;
       // intra-protein cross-links as arcs above the bar
-      d.intra.forEach((p) => {
+      if ($("#sub-intra").checked) d.intra.forEach((p) => {
         const x1 = lx(d, p[0]), x2 = lx(d, p[1]), h = Math.min(60, 8 + Math.abs(x2 - x1) * 0.4);
         sel.append("path").attr("class", "arc").style("stroke", pairColor(p[2])).attr("d", `M${x1.toFixed(1)} -8 Q${((x1 + x2) / 2).toFixed(1)} ${(-8 - h).toFixed(1)} ${x2.toFixed(1)} -8`)
           .attr("data-a", p[0]).attr("data-b", p[1]).attr("data-f", p[2]);
@@ -996,6 +982,7 @@
 
     $("#sub-back").onclick = () => closeSub();
     $("#sub-pp").onchange = () => { if (sub) openSub(sub.center, [...barSet]); };
+    $("#sub-intra").onchange = () => { if (sub) sub.nodeSel.each(function (d) { drawSubNode(d3.select(this), d); }); };
     $("#sub-bars").onclick = () => setAllBars(true);
     $("#sub-nodes").onclick = () => setAllBars(false);
     $("#net-open").onclick = () => { if (st.sel != null) openSub(st.sel); };
@@ -1064,9 +1051,10 @@
     $("#net-q").onchange = find;   // picking a name from the list
     const onTheme = () => { palette(); renderer.setSetting("labelColor", { color: C.ink }); refresh(); };
     window.addEventListener("themechange", onTheme);
-    unmount(() => { clearTimeout(navTimer); if (sub) sub.sim.stop(); ro.disconnect(); renderer.kill(); App.tipHide(); window.removeEventListener("themechange", onTheme); document.removeEventListener("keydown", onKey); });
+    unmount(() => { clearTimeout(navTimer); if (sub) sub.sim.stop(); ro.disconnect(); renderer.kill(); App.tipHide(); window.removeEventListener("themechange", onTheme); document.removeEventListener("keydown", onKey); document.body.classList.remove("embed"); });
     home();
-    if (focusAcc) { const i = net.nodeOfAcc.get(App.resolve(focusAcc)); if (i != null) setTimeout(() => select(i, true), 50); }
+    if (st.src & 28) $$("#net-src input").forEach((c) => { c.checked = !!(st.src & +c.value); });
+    if (focusAcc) { const i = net.nodeOfAcc.get(App.resolve(focusAcc)); if (i != null) setTimeout(() => (flags.has("residue") ? openSub(i) : select(i, true)), 50); }
   };
 
   /* ── organelles ───────────────────────────────────────────────────────── */

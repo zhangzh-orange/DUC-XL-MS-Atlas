@@ -305,12 +305,9 @@ pre.bib { font-family: var(--mono); font-size: 12px; background: var(--surface-2
 .card.has-new { box-shadow: inset 3px 0 0 var(--new-bd), var(--shadow); }
 tr.row-new td:first-child { box-shadow: inset 3px 0 0 var(--new-bd); }
 
-/* ── interaction neighbourhood with the protein as a sequence bar ─────── */
-.egob svg { display: block; overflow: visible; }
-.egob .lk { transition: stroke-opacity .12s; }
-.egob.hov .lk { stroke-opacity: .08; }
-.egob.hov .lk.on { stroke-opacity: .95; stroke-width: 2.2; }
-.egob .pn { cursor: pointer; }
+/* ── interaction neighbourhood: the network's residue view in a frame ── */
+.ego-frame { display: block; width: 100%; height: 760px; border: 1px solid var(--border); border-radius: 8px; background: var(--net-bg); }
+body.embed .topbar, body.embed .net-toolbar, body.embed .net-side, body.embed #sub-back, body.embed #net-cta { display: none !important; }
 
 /* ── comparison table (About) ──────────────────────────────────────── */
 .cmp-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
