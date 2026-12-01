@@ -168,6 +168,7 @@
       const e = net.edges[k], o = e[0] === ni ? e[1] : e[0];
       const r = get(net.acc[o], net.nodes[o]);
       r.mask |= e[2]; if (e[5]) r.common = e[5];
+      r.rpH = Math.max(r.rpH, e[3]); r.rpJ = Math.max(r.rpJ, e[4]);   // the network also counts pairs kept under a shared-sequence accession
       if (!App.isOriginal(e[2])) r.aug = true;
     }
     const rows = [...part.values()].map((r) => ({ ...r, rp: r.rpH + r.rpJ }));
@@ -201,7 +202,7 @@
       <div class="tab-pane" data-pane="int" hidden>
         <section class="card" style="margin-bottom:16px">
           <h2><span>Interaction neighbourhood <span class="small muted" id="ego-top"></span></span>
-            ${nAug ? `<span class="toggles"><label><input type="checkbox" id="ego-aug"> augmented partners (${fmt(nAug)})</label></span>` : ""}</h2>
+            <span class="toggles"><label><input type="checkbox" id="ego-aug"${nAug ? "" : " disabled"}> augmented partners (${fmt(nAug)})</label></span></h2>
           ${App.howto([
             `${esc(p.gene)} is the bar in the centre, its sequence from residue 1 (left) to ${p.len ? fmt(p.len) : "its end"} (right); ticks on the bar are its cross-linked lysines.`,
             `Each surrounding node is a partner; every residue pair is a line from its lysine on ${esc(p.gene)} to the partner, so partners that bind the same region sit close together.`,
@@ -289,13 +290,28 @@
           { key: "rpJ", label: "Residue pairs Jurkat", num: true },
           { key: "common", label: "Shared neighbours (augmented)", render: (r) => esc(r.common || "") },
         ], { sort: 3, name: `${p.gene}_interactors`, placeholder: "Filter partners…" });
-        // augmented partners only when switched on
-        const drawEgo = () => {
-          const list = $("#ego-aug")?.checked ? rows : rows.filter((r) => App.isOriginal(r.mask));
+        // residue pairs per network edge: they include the pairs of proteins that share a sequence (UBB / UBC / RPS27A,
+        // HSPA1A / HSPA1B, ...), which the per-protein list keeps under the other accession; per-protein pairs fill the rest
+        let egoXl = null;
+        const drawEgo = async () => {
+          if (!egoXl) {
+            egoXl = [];
+            if (ni != null) {
+              const pd = await App.load("network_pairs");
+              for (const k of net.adj[ni]) {
+                const e = net.edges[k], fwd = e[0] === ni, o = fwd ? e[1] : e[0];
+                for (const x of pd.inter[k] || []) egoXl.push([net.acc[o], fwd ? x[0] : x[1], fwd ? x[1] : x[0], x[2]]);
+              }
+            }
+            const seen = new Set(egoXl.map((x) => x[0]));
+            for (const x of det?.xl || []) if (x[0] !== acc && !seen.has(x[0])) egoXl.push(x);
+          }
+          // augmented partners only when switched on
+          const list = $("#ego-aug").checked ? rows : rows.filter((r) => App.isOriginal(r.mask));
           $("#ego-top").textContent = list.length > 70 ? "top 70 by residue pairs" : "";
-          viz.egoBar($("#ego"), { acc, gene: p.gene, len: p.len || det?.seq?.length }, list, det, 70);
+          viz.egoBar($("#ego"), { acc, gene: p.gene, len: p.len || det?.seq?.length }, list, { xl: egoXl }, 70);
         };
-        const ea = $("#ego-aug"); if (ea) ea.onchange = drawEgo;
+        $("#ego-aug").onchange = drawEgo;
         drawEgo();
       },
       loc: () => {},
