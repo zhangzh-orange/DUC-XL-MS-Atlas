@@ -171,7 +171,7 @@
       r.rpH = Math.max(r.rpH, e[3]); r.rpJ = Math.max(r.rpJ, e[4]);   // the network also counts pairs kept under a shared-sequence accession
       if (!App.isOriginal(e[2])) r.aug = true;
     }
-    const rows = [...part.values()].map((r) => ({ ...r, rp: r.rpH + r.rpJ }));
+    const rows = [...part.values()].map((r) => ({ ...r, rp: r.rpH + r.rpJ, xlm: (r.rpH ? 1 : 0) | (r.rpJ ? 2 : 0), augm: r.mask & ~3 }));
     const nIntraH = (det?.xl || []).filter((x) => x[0] === acc && x[3] & 1).length;
     const nInterH = (det?.xl || []).filter((x) => x[0] !== acc && x[3] & 1).length;
     const nAug = rows.filter((r) => !App.isOriginal(r.mask)).length;
@@ -211,7 +211,7 @@
           <div class="legend"><span><span class="sw" style="background:var(--ls-d1)"></span>HEK293 only</span><span><span class="sw" style="background:var(--ls-d2)"></span>Jurkat only</span><span><span class="sw" style="background:var(--ls-both)"></span>both cell lines</span><span><span class="sw" style="background:none;border-top:2px dashed var(--aug);height:0"></span>augmented, no residue pairs</span></div>
         </section>
         <section class="card" style="margin-bottom:16px">
-          <h2>Interactors ${App.info(`HEK293 / Jurkat: directly cross-linked in DUC-XL-MS. "… augmented": not a cited interaction. It is reported by that database and added by our triadic-closure rule because both proteins share at least one DUC-XL-MS neighbour (listed in the last column).`)}</h2>
+          <h2>Interactors ${App.info(`Cross-linked in: the cell line(s) with at least one residue pair between the two proteins (DUC-XL-MS). Augmented from: not a cited interaction. It is reported by that database and added by our triadic-closure rule because both proteins share at least one DUC-XL-MS neighbour (listed in the last column).`)}</h2>
           <div id="int-tbl"></div>
         </section>
       </div>
@@ -285,11 +285,13 @@
         App.table($("#int-tbl"), rows, [
           { key: "gene", label: "Partner", render: (r) => App.protLink(r.acc, r.gene) },
           { key: "loc", label: "Compartment", value: (r) => r.loc.map(App.orgLabel).join("; "), render: (r) => r.loc.map((c) => `<span class="dot" style="background:${App.orgColor(c)}"></span> ${esc(App.orgLabel(c))}`).join(" ") || `<span class="muted">–</span>` },
-          { key: "mask", label: "Sources", value: (r) => App.srcText(r.mask), render: (r) => App.srcBadges(r.mask) },
+          // cell lines only from residue pairs (XL-MS); database augmentation in its own column
+          { key: "xlm", label: "Cross-linked in", value: (r) => App.srcText(r.xlm), render: (r) => App.srcBadges(r.xlm) || `<span class="muted">–</span>` },
+          { key: "augm", label: "Augmented from", value: (r) => App.srcText(r.augm), render: (r) => App.srcBadges(r.augm) || `<span class="muted">–</span>` },
           { key: "rpH", label: "Residue pairs HEK293", num: true },
           { key: "rpJ", label: "Residue pairs Jurkat", num: true },
           { key: "common", label: "Shared neighbours (augmented)", render: (r) => esc(r.common || "") },
-        ], { sort: 3, name: `${p.gene}_interactors`, placeholder: "Filter partners…" });
+        ], { sort: 4, name: `${p.gene}_interactors`, placeholder: "Filter partners…" });
         // residue pairs per network edge: they include the pairs of proteins that share a sequence (UBB / UBC / RPS27A,
         // HSPA1A / HSPA1B, ...), which the per-protein list keeps under the other accession; per-protein pairs fill the rest
         let egoXl = null;
