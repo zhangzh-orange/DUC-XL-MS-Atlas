@@ -201,7 +201,8 @@
 
       <div class="tab-pane" data-pane="int" hidden>
         <section class="card" style="margin-bottom:16px">
-          <h2><span>Links among partners</span>
+          <h2><span>Local network</span>
+            <span class="toggles" id="ego-cell"><label><input type="checkbox" value="1" checked> HEK293</label><label><input type="checkbox" value="2" checked> Jurkat</label></span>
             <span class="toggles"><label><input type="checkbox" id="ego-aug"${nAug ? "" : " disabled"}> augmented partners (${fmt(nAug)})</label></span></h2>
           ${App.howto([
             `The same residue view as in the network: ${esc(p.gene)} is a sequence bar, its partners are nodes, and every residue pair is a line between the two cross-linked lysines; arcs above a bar are intra-protein cross-links.`,
@@ -292,8 +293,13 @@
           { key: "common", label: "Shared neighbours (augmented)", render: (r) => esc(r.common || "") },
         ], { sort: 4, name: `${p.gene}_interactors`, placeholder: "Filter partners…" });
         // the network's residue view of this protein, framed; switching augmented partners reloads it
-        const drawEgo = () => { const f = $("#ego"); if (f) f.src = `${location.pathname}#/network/${acc}?residue&embed${$("#ego-aug").checked ? "&aug" : ""}`; };
+        const drawEgo = () => {
+          const f = $("#ego"); if (!f) return;
+          const cells = $$("#ego-cell input").reduce((m, i) => m | (i.checked ? +i.value : 0), 0) || 3;
+          f.src = `${location.pathname}#/network/${acc}?residue&embed&cells=${cells}${$("#ego-aug").checked ? "&aug" : ""}`;
+        };
         $("#ego-aug").onchange = drawEgo;
+        $$("#ego-cell input").forEach((i) => (i.onchange = drawEgo));
         drawEgo();
       },
       loc: () => {},
@@ -479,7 +485,8 @@
     // group names: one tiny label node per group of at least 15 proteins
     bigGroups.filter((g) => g.count >= 15).forEach((g) => G.addNode("m:" + g.id, { kind: "m", gid: g.id, x: g.x, y: g.y, label: g.label, size: 0.1 }));
 
-    const st = { src: flags.has("aug") ? 31 : 3, rp: 1, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: true, glab: false };
+    const cellsQ = [...flags].find((f) => f.startsWith("cells="));   // cells=1 HEK293, 2 Jurkat, 3 both
+    const st = { src: ((cellsQ ? +cellsQ.slice(6) & 3 : 0) || 3) | (flags.has("aug") ? 28 : 0), rp: 1, org: "", sel: null, neigh: new Set(), edge: null, grp: null, cross: true, glab: false };
     const edgeOk = (a) => (a.mask & st.src) && (!App.isOriginal(a.mask) || a.rp >= st.rp || !(a.mask & 3));
     const nodeOk = (n, a) => !st.org || (st.org === "__none" ? !a.loc.length : a.loc.includes(st.org));
     const baseOk = (k, a) => { const [s, t] = G.extremities(k); return edgeOk(a) && nodeOk(s, G.getNodeAttributes(s)) && nodeOk(t, G.getNodeAttributes(t)); };
@@ -1055,7 +1062,7 @@
     window.addEventListener("themechange", onTheme);
     unmount(() => { clearTimeout(navTimer); if (sub) sub.sim.stop(); ro.disconnect(); renderer.kill(); App.tipHide(); window.removeEventListener("themechange", onTheme); document.removeEventListener("keydown", onKey); document.body.classList.remove("embed"); });
     home();
-    if (st.src & 28) $$("#net-src input").forEach((c) => { c.checked = !!(st.src & +c.value); });
+    if (st.src !== 3) $$("#net-src input").forEach((c) => { c.checked = !!(st.src & +c.value); });
     if (focusAcc) { const i = net.nodeOfAcc.get(App.resolve(focusAcc)); if (i != null) setTimeout(() => (flags.has("residue") ? openSub(i) : select(i, true)), 50); }
   };
 
