@@ -200,17 +200,18 @@
 
       <div class="tab-pane" data-pane="int" hidden>
         <section class="card" style="margin-bottom:16px">
-          <h2>Interactors ${App.info(`HEK293 / Jurkat: directly cross-linked in DUC-XL-MS. "… augmented": not a cited interaction. It is reported by that database and added by our triadic-closure rule because both proteins share at least one DUC-XL-MS neighbour (listed in the last column).`)}</h2>
-          <div id="int-tbl"></div>
-        </section>
-        <section class="card" style="margin-bottom:16px">
-          <h2>Interaction neighbourhood <span class="small muted">${rows.length > 70 ? "top 70 by residue pairs" : ""}</span></h2>
+          <h2><span>Interaction neighbourhood <span class="small muted" id="ego-top"></span></span>
+            ${nAug ? `<span class="toggles"><label><input type="checkbox" id="ego-aug"> augmented partners (${fmt(nAug)})</label></span>` : ""}</h2>
           ${App.howto([
             `${esc(p.gene)} is the bar in the centre, its sequence from residue 1 (left) to ${p.len ? fmt(p.len) : "its end"} (right); ticks on the bar are its cross-linked lysines.`,
             `Each surrounding node is a partner; every residue pair is a line from its lysine on ${esc(p.gene)} to the partner, so partners that bind the same region sit close together.`,
-            `Colour gives the cell line, as in the network; dashed lines are augmented partners without residue pairs. Hover a line or a node for details, click a node for its page.`])}
+            `Colour gives the cell line, as in the network; augmented partners without residue pairs (dashed) are shown once switched on above. Hover a line or a node for details, click a node for its page.`])}
           <div id="ego" style="max-width:820px;margin:0 auto"></div>
           <div class="legend"><span><span class="sw" style="background:var(--ls-d1)"></span>HEK293 only</span><span><span class="sw" style="background:var(--ls-d2)"></span>Jurkat only</span><span><span class="sw" style="background:var(--ls-both)"></span>both cell lines</span><span><span class="sw" style="background:none;border-top:2px dashed var(--aug);height:0"></span>augmented, no residue pairs</span></div>
+        </section>
+        <section class="card" style="margin-bottom:16px">
+          <h2>Interactors ${App.info(`HEK293 / Jurkat: directly cross-linked in DUC-XL-MS. "… augmented": not a cited interaction. It is reported by that database and added by our triadic-closure rule because both proteins share at least one DUC-XL-MS neighbour (listed in the last column).`)}</h2>
+          <div id="int-tbl"></div>
         </section>
       </div>
 
@@ -288,7 +289,14 @@
           { key: "rpJ", label: "Residue pairs Jurkat", num: true },
           { key: "common", label: "Shared neighbours (augmented)", render: (r) => esc(r.common || "") },
         ], { sort: 3, name: `${p.gene}_interactors`, placeholder: "Filter partners…" });
-        viz.egoBar($("#ego"), { acc, gene: p.gene, len: p.len || det?.seq?.length }, rows, det, 70);
+        // augmented partners only when switched on
+        const drawEgo = () => {
+          const list = $("#ego-aug")?.checked ? rows : rows.filter((r) => App.isOriginal(r.mask));
+          $("#ego-top").textContent = list.length > 70 ? "top 70 by residue pairs" : "";
+          viz.egoBar($("#ego"), { acc, gene: p.gene, len: p.len || det?.seq?.length }, list, det, 70);
+        };
+        const ea = $("#ego-aug"); if (ea) ea.onchange = drawEgo;
+        drawEgo();
       },
       loc: () => {},
       topo: () => {
