@@ -305,22 +305,12 @@ pre.bib { font-family: var(--mono); font-size: 12px; background: var(--surface-2
 .card.has-new { box-shadow: inset 3px 0 0 var(--new-bd), var(--shadow); }
 tr.row-new td:first-child { box-shadow: inset 3px 0 0 var(--new-bd); }
 
-/* ── interface map ────────────────────────────────────────────────────── */
-.imap-card { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
-.imap-card h2 .kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-.imap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 8px; font-size: 12.5px; color: var(--ink-2); }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
-.seg button { font: inherit; font-size: 12px; padding: 3px 10px; border: 0; background: var(--surface); color: var(--ink-2); cursor: pointer; }
-.seg button + button { border-left: 1px solid var(--border); }
-.seg button.on { background: var(--accent); color: var(--accent-ink); }
-.imap svg { display: block; overflow: visible; }
-.imap .row-bg { fill: transparent; }
-.imap .row:hover .row-bg { fill: var(--surface-2); }
-.imap .arc { opacity: 0; transition: opacity .12s; pointer-events: none; }
-.imap .row:hover .arc { opacity: .75; }
-.imap .gname { cursor: pointer; }
-.imap .gname:hover { text-decoration: underline; }
-.imap-more { margin-top: 6px; }
+/* ── interaction neighbourhood with the protein as a sequence bar ─────── */
+.egob svg { display: block; overflow: visible; }
+.egob .lk { transition: stroke-opacity .12s; }
+.egob.hov .lk { stroke-opacity: .08; }
+.egob.hov .lk.on { stroke-opacity: .95; stroke-width: 2.2; }
+.egob .pn { cursor: pointer; }
 
 /* ── comparison table (About) ──────────────────────────────────────── */
 .cmp-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }

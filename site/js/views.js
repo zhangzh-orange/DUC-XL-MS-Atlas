@@ -93,7 +93,7 @@
     const newText = (r) => NEW_LABELS.filter(([b]) => r.nov & b).map(([, l]) => l).join(", ");
     el.innerHTML = `
       <div class="page-head"><div class="eyebrow">Binding interfaces</div><h1>Proteins with direct PPIs and binding interfaces</h1>
-        <p>${fmt(rows.length)} proteins with at least one cross-link-resolved partner (${fmt(c.interPPIs.HEK293)} PPIs in HEK293). Click a protein to open its interface map: every partner with the cross-linked residue on both proteins.</p></div>
+        <p>${fmt(rows.length)} proteins with at least one cross-link-resolved partner (${fmt(c.interPPIs.HEK293)} PPIs in HEK293). Click a protein to open its page: every partner, with the cross-linked residues on the protein.</p></div>
       <section class="card"><div id="prot-tbl"></div></section>${footer()}`;
     App.table($("#prot-tbl"), rows, [
       { key: "gene", label: "Gene", render: (r) => App.protLink(r.acc, r.gene) },
@@ -199,21 +199,6 @@
       <nav class="tabs" role="tablist">${tabs.map(([id, label, isNew]) => `<button role="tab" data-tab="${id}">${label}${isNew ? ` <span class="nb">NEW</span>` : ""}</button>`).join("")}</nav>
 
       <div class="tab-pane" data-pane="int" hidden>
-        <section class="card imap-card" style="margin-bottom:16px" id="sec-imap">
-          <h2><span>Interface map of ${esc(p.gene)} ${App.info(`Each row is a directly cross-linked partner, with the cross-linked lysine on both proteins. Unlike AP-MS co-purification or STRING association scores, every interaction here is a direct contact with a known site on both proteins. ${fmt(nInterH)} HEK293 inter-protein residue pairs.`)}</span>
-            <span class="toggles" id="imap-cell"><label><input type="checkbox" value="1" checked> HEK293</label><label><input type="checkbox" value="2" checked> Jurkat</label></span></h2>
-          <div class="imap-tools"><span>Order partners by</span><span class="seg" id="imap-sort"><button data-s="links" class="on">number of links</button><button data-s="pos">position on ${esc(p.gene)}</button></span>
-            <span class="legend" style="margin:0">${[1, 2, 3].map((k) => `<span><span class="dot" style="background:${viz.CELL_COLORS[k]};margin-right:5px"></span>${viz.CELL_LABELS[k]}</span>`).join("")}</span></div>
-          ${App.howto([
-            `Each row is one partner; the partner name is on the far right.`,
-            `Left bar: the sequence of ${esc(p.gene)} from residue 1 to ${p.len ? fmt(p.len) : "its end"}. Right bar: the partner sequence, scaled to its own length.`,
-            `Dots are cross-linked lysines; their colour gives the cell line (blue HEK293, green Jurkat, purple both).`,
-            `The histogram on top is the interface footprint: how many partners bind each region of ${esc(p.gene)}. TM helices and candidate SLiMs are marked there.`,
-            `Hover a row to draw a line for each residue pair.`])}
-          <div id="imap"></div>
-          <div class="imap-more" id="imap-more"></div>
-          ${nAug ? `<p class="small muted" style="margin:8px 0 0">${fmt(nAug)} further partner(s) come from database augmentation and have no residue-level evidence; they are listed under Interactors below.</p>` : ""}
-        </section>
         <section class="card" style="margin-bottom:16px">
           <h2>Interactors ${App.info(`HEK293 / Jurkat: directly cross-linked in DUC-XL-MS. "… augmented": not a cited interaction. It is reported by that database and added by our triadic-closure rule because both proteins share at least one DUC-XL-MS neighbour (listed in the last column).`)}</h2>
           <div id="int-tbl"></div>
@@ -221,11 +206,11 @@
         <section class="card" style="margin-bottom:16px">
           <h2>Interaction neighbourhood <span class="small muted">${rows.length > 70 ? "top 70 by residue pairs" : ""}</span></h2>
           ${App.howto([
-            `${esc(p.gene)} is in the centre; each surrounding node is a partner.`,
-            `Node colour: the partner's compartment; a ring marks a second compartment.`,
-            `Solid edges are cross-linked, with width proportional to residue pairs; dashed edges are augmented from other resources.`])}
-          <div id="ego" style="max-width:560px;margin:0 auto"></div>
-          <div class="legend">${App.meta.compartments.map((c) => `<span><span class="dot" style="background:${App.orgColor(c)};margin-right:5px"></span>${esc(App.orgLabel(c))}</span>`).join("")}<span><span class="dot" style="background:var(--aug);margin-right:5px"></span>Unassigned</span></div>
+            `${esc(p.gene)} is the bar in the centre, its sequence from residue 1 (left) to ${p.len ? fmt(p.len) : "its end"} (right); ticks on the bar are its cross-linked lysines.`,
+            `Each surrounding node is a partner; every residue pair is a line from its lysine on ${esc(p.gene)} to the partner, so partners that bind the same region sit close together.`,
+            `Colour gives the cell line, as in the network; dashed lines are augmented partners without residue pairs. Hover a line or a node for details, click a node for its page.`])}
+          <div id="ego" style="max-width:820px;margin:0 auto"></div>
+          <div class="legend"><span><span class="sw" style="background:var(--ls-d1)"></span>HEK293 only</span><span><span class="sw" style="background:var(--ls-d2)"></span>Jurkat only</span><span><span class="sw" style="background:var(--ls-both)"></span>both cell lines</span><span><span class="sw" style="background:none;border-top:2px dashed var(--aug);height:0"></span>augmented, no residue pairs</span></div>
         </section>
       </div>
 
@@ -295,16 +280,6 @@
     const drawn = new Set();
     const draw = {
       int: () => {
-        const im = { sort: "links", all: false };
-        const drawImap = () => {
-          const cells = $$("#imap-cell input").reduce((s, i) => s | (i.checked ? +i.value : 0), 0) || 3;
-          const r = viz.interfaceMap($("#imap"), acc, det, { len: p.len, sort: im.sort, max: im.all ? 0 : 25, cells });
-          $("#imap-more").innerHTML = r.total > 25 ? `<button class="btn small" id="imap-all">${im.all ? "Show top 25 partners" : `Show all ${fmt(r.total)} partners`}</button>` : "";
-          const b = $("#imap-all"); if (b) b.onclick = () => { im.all = !im.all; drawImap(); };
-        };
-        $$("#imap-sort button").forEach((b) => (b.onclick = () => { im.sort = b.dataset.s; $$("#imap-sort button").forEach((x) => x.classList.toggle("on", x === b)); drawImap(); }));
-        $$("#imap-cell input").forEach((i) => (i.onchange = drawImap));
-        drawImap();
         App.table($("#int-tbl"), rows, [
           { key: "gene", label: "Partner", render: (r) => App.protLink(r.acc, r.gene) },
           { key: "loc", label: "Compartment", value: (r) => r.loc.map(App.orgLabel).join("; "), render: (r) => r.loc.map((c) => `<span class="dot" style="background:${App.orgColor(c)}"></span> ${esc(App.orgLabel(c))}`).join(" ") || `<span class="muted">–</span>` },
@@ -313,7 +288,7 @@
           { key: "rpJ", label: "Residue pairs Jurkat", num: true },
           { key: "common", label: "Shared neighbours (augmented)", render: (r) => esc(r.common || "") },
         ], { sort: 3, name: `${p.gene}_interactors`, placeholder: "Filter partners…" });
-        viz.ego($("#ego"), { gene: p.gene, loc }, rows, 70);
+        viz.egoBar($("#ego"), { acc, gene: p.gene, len: p.len || det?.seq?.length }, rows, det, 70);
       },
       loc: () => {},
       topo: () => {
@@ -694,7 +669,7 @@
         <div class="eyebrow" style="margin-top:8px">Interaction</div><h2 style="margin-bottom:4px">${esc(gA)} – ${esc(gB)}</h2>
         <div style="margin-bottom:8px">${App.srcBadges(ea.mask)}</div>`;
       const pageBtns = [[A, gA], [B, gB]].filter(([a]) => a && App.idx.byAcc.has(a))
-        .map(([a, g]) => `<a class="btn small" href="#/protein/${esc(a)}">Interface map of ${esc(g)} →</a>`).join(" ");
+        .map(([a, g]) => `<a class="btn small" href="#/protein/${esc(a)}">Protein page of ${esc(g)} →</a>`).join(" ");
       const wire = () => { const b = $("#edge-back"); if (b) b.onclick = () => select(st.sel); };
       if (!App.isOriginal(ea.mask)) {
         const e = net.edges[k];
