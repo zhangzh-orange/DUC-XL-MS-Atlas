@@ -730,6 +730,8 @@
     const nodeR = (d) => Math.min(14, 5 + Math.sqrt(d.deg) * 0.55);
     const seqLen = (d) => d.len || d.maxres || 1;
     const barW = (d) => Math.max(90, Math.min(480, seqLen(d) * 0.35));
+    // on a protein page (embed) the protein itself is drawn a little longer
+    const barWc = (d, center) => (embed && d.i === center ? Math.max(260, Math.min(720, barW(d) * 1.5)) : barW(d));
     const lx = (d, res) => -d.w / 2 + (Math.min(res, seqLen(d)) - 1) / Math.max(1, seqLen(d) - 1) * d.w;
     const live = () => $("#sub-live").checked;
     async function openSub(center, bars = []) {
@@ -758,7 +760,7 @@
       });
       if (links.length > 5000) { const keep = links.filter((l) => l.center); dropped += links.length - keep.length; links.length = 0; links.push(...keep); }
       links.forEach((l) => l.pairs.forEach((p) => { l.source.maxres = Math.max(l.source.maxres, p[0]); l.target.maxres = Math.max(l.target.maxres, p[1]); }));
-      nodes.forEach((d) => { d.intra = (pairData.intra[d.i] || []).filter((p) => p[2] & cells); d.intra.forEach((p) => { d.maxres = Math.max(d.maxres, p[0], p[1]); }); d.w = barW(d); });
+      nodes.forEach((d) => { d.intra = (pairData.intra[d.i] || []).filter((p) => p[2] & cells); d.intra.forEach((p) => { d.maxres = Math.max(d.maxres, p[0], p[1]); }); d.w = barWc(d, center); });
       const adj = new Map(); links.forEach((l) => [l.source, l.target].forEach((d) => { let arr = adj.get(d); if (!arr) adj.set(d, (arr = [])); arr.push(l); }));
 
       const svg = d3.select("#net-sub"); svg.selectAll("*").remove(); svg.classed("many", nodes.length > 150);
